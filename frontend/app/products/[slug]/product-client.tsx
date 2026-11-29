@@ -103,10 +103,6 @@ export function ProductClient({
   }, [user, slug]);
 
   const product = state?.product ?? null;
-  const isInstant = selected
-    ? selected.type === "immediate"
-    : (product?.packages.some((pkg) => pkg.type === "immediate") ?? false);
-
   // The coupon of the customer and the price they pay with it.
   const coupon = product?.coupon ?? null;
   const discounted = useMemo(() => {
@@ -279,15 +275,6 @@ export function ProductClient({
               <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={
-                        isInstant
-                          ? "shrink-0 rounded-md bg-emerald-500/10 px-2.5 py-1 text-[10px] font-medium text-emerald-700 ring-1 ring-emerald-500/20 ring-inset dark:text-emerald-300"
-                          : "shrink-0 rounded-md bg-amber-500/10 px-2.5 py-1 text-[10px] font-medium text-amber-700 ring-1 ring-amber-500/20 ring-inset dark:text-amber-300"
-                      }
-                    >
-                      {isInstant ? t("home.instantBadge") : t("home.demandBadge")}
-                    </span>
                     <Link
                       href={`/categories/${product.category_slug}`}
                       className="truncate text-[10px] font-medium tracking-[0.18em] text-sky-700 uppercase transition-colors hover:text-sky-600 dark:text-sky-300 dark:hover:text-sky-200"

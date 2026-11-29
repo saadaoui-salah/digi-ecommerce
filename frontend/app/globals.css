@@ -488,12 +488,66 @@ html[lang="ar"] .hero-caret {
   display: none;
 }
 
-/* Scroll reveal for the rest of the page. Browsers without view() timelines
-   simply show everything, so nothing is ever hidden by a missing feature. */
-@keyframes scroll-rise {
+/* Scroll reveal: sections slide in from alternating sides and slide out the
+   opposite way. Browsers without view() timelines show everything normally. */
+@keyframes scroll-from-left {
+  0% {
+    opacity: 0;
+    transform: translateX(-72px);
+  }
+  18%,
+  82% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(72px);
+  }
+}
+
+@keyframes scroll-from-right {
+  0% {
+    opacity: 0;
+    transform: translateX(72px);
+  }
+  18%,
+  82% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-72px);
+  }
+}
+
+@keyframes scroll-in-right {
   from {
     opacity: 0;
-    transform: translateY(32px);
+    transform: translateX(-90px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes scroll-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(90px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes scroll-in-bottom {
+  from {
+    opacity: 0;
+    transform: translateY(80px);
   }
   to {
     opacity: 1;
@@ -502,11 +556,37 @@ html[lang="ar"] .hero-caret {
 }
 
 @supports (animation-timeline: view()) {
-  main section:not(:first-child),
+  main section:not(:first-child):not(#how),
   footer {
-    animation: scroll-rise linear both;
+    animation: scroll-from-left linear both;
     animation-timeline: view();
-    animation-range: entry 0% entry 100%;
+    animation-range: entry 35% exit 75%;
+  }
+
+  main section:nth-of-type(even):not(#how) {
+    animation-name: scroll-from-right;
+  }
+
+  .scroll-card-left,
+  .scroll-card-right,
+  .scroll-card-bottom {
+    animation-duration: auto;
+    animation-timeline: view();
+    animation-range: entry 35% entry 100%;
+    animation-fill-mode: both;
+  }
+
+  .scroll-card-left {
+    animation-name: scroll-in-right;
+  }
+
+  .scroll-card-right {
+    animation-name: scroll-in-left;
+    animation-range: entry 40% entry 100%;
+  }
+
+  .scroll-card-bottom {
+    animation-name: scroll-in-bottom;
   }
 }
 
@@ -516,19 +596,36 @@ html[lang="ar"] .hero-caret {
   border: 2px solid transparent;
   background:
     linear-gradient(#fff, #fff) padding-box,
-    linear-gradient(90deg, #0284c7, #06b6d4, #38bdf8, #0284c7) border-box;
+    linear-gradient(90deg, #2563eb, #06b6d4, #7c3aed, #ec4899, #2563eb) border-box;
   background-size:
     100% 100%,
-    200% 200%;
-  animation: banner-border 3s linear infinite;
+    300% 300%;
+  animation: banner-border 1.8s linear infinite;
 }
 
 @keyframes banner-border {
+  from {
+    background-position:
+      0 0,
+      0 0;
+  }
   to {
     background-position:
       0 0,
-      200% 0;
+      150% 0;
   }
+}
+
+/* Same treatment for the light "Create free account" button. */
+.gradient-border-cta {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(90deg, #2563eb, #06b6d4, #7c3aed, #ec4899, #2563eb) border-box;
+  background-size:
+    100% 100%,
+    300% 300%;
+  animation: banner-border 1.8s linear infinite;
 }
 
 /* Dropdown (language switcher, period pickers) — pure CSS. The hidden
@@ -705,9 +802,15 @@ html[lang="ar"] .hero-caret {
   .notification-menu,
   .animate-success-pop,
   .animate-toast-in,
+  main section:not(:first-child),
+  footer,
+  .scroll-card-left,
+  .scroll-card-right,
+  .scroll-card-bottom,
   .hero-line,
   .hero-caret,
-  .banner-cta {
+  .banner-cta,
+  .gradient-border-cta {
     animation: none !important;
     transition: none !important;
     transform: none !important;

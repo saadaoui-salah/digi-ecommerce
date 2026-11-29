@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Noto_Sans_Arabic } from "next/font/google";
+import {
+  Geist,
+  Geist_Mono,
+  Noto_Sans_Arabic,
+  Oxanium,
+} from "next/font/google";
 
 import { ReferralCapture } from "@/components/referral-capture";
 import { SessionProvider } from "@/components/use-session";
@@ -23,6 +28,12 @@ const arabic = Noto_Sans_Arabic({
   display: "swap",
 });
 
+const oxanium = Oxanium({
+  variable: "--font-oxanium",
+  subsets: ["latin", "latin-ext"],
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "Digi — Digital products, delivered instantly",
   description:
@@ -35,7 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       data-scroll-behavior="smooth"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${arabic.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${arabic.variable} ${oxanium.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
         {/*
