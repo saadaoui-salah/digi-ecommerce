@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -72,9 +72,136 @@ type DealsState = {
   products: Product[];
 };
 
+/** Width of the text after each character, in the line's own font. */
+function measureGlyphWidths(line: HTMLElement, text: string): number[] {
+  const style = getComputedStyle(line);
+  const probe = document.createElement("span");
+  probe.style.cssText = [
+    "position:absolute",
+    "visibility:hidden",
+    "white-space:nowrap",
+    `font-family:${style.fontFamily}`,
+    `font-size:${style.fontSize}`,
+    `font-weight:${style.fontWeight}`,
+    `letter-spacing:${style.letterSpacing}`,
+  ].join(";");
+  line.appendChild(probe);
+
+  const chars = Array.from(text);
+  const widths = chars.map((_, index) => {
+    probe.textContent = chars.slice(0, index + 1).join("");
+    return probe.getBoundingClientRect().width;
+  });
+
+  probe.remove();
+  return widths;
+}
+
+/** Keyframes with one stop per character, so no glyph is revealed halfway. */
+function buildTypingKeyframes(first: number[], second: number[]): string {
+  const last = (widths: number[]) => widths[widths.length - 1] ?? 0;
+  const pct = (value: number) => `${value.toFixed(4)}%`;
+  const px = (value: number) => `${value.toFixed(1)}px`;
+  const full1 = last(first);
+  const full2 = last(second);
+
+  const line1 = ["0% { width: 0px; }"];
+  first.forEach((width, index) => {
+    line1.push(`${pct((14 * (index + 1)) / first.length)} { width: ${px(width)}; }`);
+  });
+  line1.push(`79.99% { width: ${px(full1)}; }`);
+  for (let i = 1; i <= first.length; i += 1) {
+    line1.push(
+      `${pct(80 + (15 * i) / first.length)} { width: ${px(first[first.length - i])}; }`,
+    );
+  }
+  line1.push("100% { width: 0px; }");
+
+  const line2 = ["0% { width: 0px; }", "23.99% { width: 0px; }"];
+  second.forEach((width, index) => {
+    line2.push(
+      `${pct(24 + (14 * (index + 1)) / second.length)} { width: ${px(width)}; }`,
+    );
+  });
+  line2.push(`64.99% { width: ${px(full2)}; }`);
+  for (let i = 1; i <= second.length; i += 1) {
+    line2.push(
+      `${pct(65 + (15 * i) / second.length)} { width: ${px(second[second.length - i])}; }`,
+    );
+  }
+  line2.push("80%, 100% { width: 0px; }");
+
+  const caret = ["0% { inset-inline-start: 0px; }"];
+  first.forEach((width, index) => {
+    caret.push(
+      `${pct((14 * (index + 1)) / first.length)} { inset-inline-start: ${px(width)}; }`,
+    );
+  });
+  caret.push(`23.99% { inset-inline-start: ${px(full1)}; }`);
+  caret.push("24% { inset-inline-start: 0px; }");
+  second.forEach((width, index) => {
+    caret.push(
+      `${pct(24 + (14 * (index + 1)) / second.length)} { inset-inline-start: ${px(width)}; }`,
+    );
+  });
+  caret.push(`64.99% { inset-inline-start: ${px(full2)}; }`);
+  for (let i = 1; i <= second.length; i += 1) {
+    caret.push(
+      `${pct(65 + (15 * i) / second.length)} { inset-inline-start: ${px(second[second.length - i])}; }`,
+    );
+  }
+  caret.push(`79.99% { inset-inline-start: 0px; }`);
+  caret.push(`80% { inset-inline-start: ${px(full1)}; }`);
+  for (let i = 1; i <= first.length; i += 1) {
+    caret.push(
+      `${pct(80 + (15 * i) / first.length)} { inset-inline-start: ${px(first[first.length - i])}; }`,
+    );
+  }
+  caret.push("100% { inset-inline-start: 0px; }");
+
+  return [
+    `@keyframes hero-line-1 {${line1.join("")}}`,
+    `@keyframes hero-line-2 {${line2.join("")}}`,
+    `@keyframes hero-caret-x {${caret.join("")}}`,
+  ].join("\n");
+}
+
 export default function HomePage() {
   const { t } = useI18n();
   const { user, checkingSession, signOut } = useSession();
+  const title1 = t("home.title1");
+  const title2 = t("home.title2");
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const line1Ref = useRef<HTMLSpanElement>(null);
+  const line2Ref = useRef<HTMLSpanElement>(null);
+  const [typingCss, setTypingCss] = useState("");
+
+  // The animation itself is pure CSS: this only measures the glyphs once and
+  // writes per-character keyframes, so each step reveals exactly one letter.
+  useEffect(() => {
+    const heading = headingRef.current;
+    const first = line1Ref.current;
+    const second = line2Ref.current;
+    if (!heading || !first || !second) return;
+
+    const measure = () => {
+      setTypingCss(
+        buildTypingKeyframes(
+          measureGlyphWidths(first, title1),
+          measureGlyphWidths(second, title2),
+        ),
+      );
+    };
+
+    measure();
+    heading.classList.add("is-ready");
+    void document.fonts.ready.then(measure);
+    window.addEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+      heading.classList.remove("is-ready");
+    };
+  }, [title1, title2]);
 
   const [catalog, setCatalog] = useState<CatalogState | null>(null);
   const [deals, setDeals] = useState<DealsState | null>(null);
@@ -141,6 +268,7 @@ export default function HomePage() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <style>{typingCss}</style>
       <SiteHeader user={user} onSignOut={handleSignOut} />
 
       <main className="flex-1">
@@ -155,11 +283,20 @@ export default function HomePage() {
                 {t("home.badge")}
               </span>
 
-              <h1 className="mt-6 max-w-2xl text-4xl leading-[1.05] font-semibold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-                {t("home.title1")}
-                <span className="mt-1 block bg-gradient-to-r from-blue-700 via-sky-600 to-cyan-500 bg-clip-text text-transparent dark:from-sky-300 dark:via-cyan-300 dark:to-teal-200">
-                  {t("home.title2")}
+              <h1
+                ref={headingRef}
+                className="hero-typing mt-6 max-w-2xl font-heading text-4xl leading-[1.05] font-semibold tracking-tight text-foreground sm:text-5xl lg:text-6xl"
+              >
+                <span ref={line1Ref} className="hero-line hero-line-1">
+                  {title1}
                 </span>
+                <span
+                  ref={line2Ref}
+                  className="hero-line hero-line-2 bg-gradient-to-r from-blue-700 via-sky-600 to-cyan-500 bg-clip-text text-transparent dark:from-sky-300 dark:via-cyan-300 dark:to-teal-200"
+                >
+                  {title2}
+                </span>
+                <span className="hero-caret" aria-hidden="true" />
               </h1>
 
               <p className="mt-6 max-w-xl text-base leading-7 text-muted-foreground">
@@ -177,7 +314,7 @@ export default function HomePage() {
                 {!user && !checkingSession && (
                   <Link
                     href="/auth"
-                    className="btn-animate inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border px-6 text-sm font-medium text-foreground hover:border-foreground/25 hover:bg-card"
+                    className="gradient-border-cta btn-animate inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border px-6 text-sm font-medium text-foreground hover:border-foreground/25 hover:bg-card"
                   >
                     {t("home.createAccount")}
                   </Link>
@@ -205,10 +342,10 @@ export default function HomePage() {
 
           <div className="relative mx-auto w-full max-w-6xl px-5 sm:px-8">
             <dl className="grid grid-cols-1 divide-y divide-border border-t border-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-              {highlights.map(({ icon: Icon, title, copy }) => (
+              {highlights.map(({ icon: Icon, title, copy }, index) => (
                 <div
                   key={title}
-                  className="flex items-start gap-3 py-5 pe-4 sm:px-6 sm:first:ps-0"
+                  className={`flex items-start gap-3 py-5 pe-4 sm:px-6 sm:first:ps-0 ${index === 0 ? "scroll-card-left" : index === 1 ? "scroll-card-bottom" : "scroll-card-right"}`}
                 >
                   <Icon className="mt-0.5 size-4 shrink-0 text-sky-500 dark:text-sky-300" />
                   <div>
@@ -245,7 +382,7 @@ export default function HomePage() {
             {steps.map(({ icon: Icon, title, copy }, index) => (
               <div
                 key={title}
-                className="group relative overflow-hidden rounded-2xl border border-border bg-card p-6 transition-colors hover:border-foreground/20"
+                className={`group relative overflow-hidden rounded-2xl border border-border bg-card p-6 transition-colors hover:border-foreground/20 ${index % 2 === 0 ? "scroll-card-left" : "scroll-card-right"}`}
               >
                 <div className="absolute end-5 top-5 font-mono text-xs text-muted-foreground/60">
                   0{index + 1}
@@ -263,7 +400,7 @@ export default function HomePage() {
             ))}
           </div>
 
-          <div className="mt-4 flex flex-col gap-5 rounded-2xl border border-sky-500/20 bg-sky-500/[0.06] p-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="scroll-card-bottom mt-4 flex flex-col gap-5 rounded-2xl border border-sky-500/20 bg-sky-500/[0.06] p-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-4">
               <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-sky-500/15 text-sky-700 ring-1 ring-sky-500/20 ring-inset dark:text-sky-300">
                 <Sparkles className="size-5" />
@@ -435,7 +572,7 @@ export default function HomePage() {
               </p>
               <Link
                 href={user ? "/catalog" : "/auth"}
-                className="btn-animate group/btn mt-7 inline-flex h-11 items-center gap-2 rounded-lg bg-white px-6 text-sm font-semibold text-[#070b18] hover:bg-white/90"
+                className="banner-cta btn-animate group/btn mt-7 inline-flex h-11 items-center gap-2 rounded-lg bg-white px-6 text-sm font-semibold text-[#070b18] hover:bg-white/90"
               >
                 {user ? t("home.ctaButtonSignedIn") : t("home.ctaButton")}
                 <ArrowRight className="size-4 transition-transform duration-200 group-hover/btn:translate-x-0.5 rtl:rotate-180 rtl:group-hover/btn:-translate-x-0.5" />

@@ -47,7 +47,7 @@ export function PackagePicker({
               disabled={!pkg.is_available}
               onClick={() => onSelectPackage(pkg)}
               className={cn(
-                "btn-animate flex w-full flex-col items-start gap-0.5 rounded-lg border px-3 py-2.5 text-start text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                "btn-animate flex w-full flex-col items-start gap-0.5 rounded-lg border px-3 py-2.5 text-start text-sm transition-colors disabled:cursor-not-allowed disabled:bg-surface-muted/60 disabled:text-muted-foreground",
                 selected
                   ? "border-primary bg-primary/10 font-medium text-foreground"
                   : "border-border bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground",
@@ -56,8 +56,8 @@ export function PackagePicker({
               <span className="flex w-full items-center justify-between gap-2">
                 <span className="truncate">{pkg.name}</span>
                 {pkg.type === "demand" && (
-                  <span className="shrink-0 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
-                    In demand
+                  <span className="shrink-0 rounded-md bg-amber-500 px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm ring-1 ring-amber-400/50 ring-inset dark:text-amber-950">
+                    {t("product.inDemand")}
                   </span>
                 )}
               </span>

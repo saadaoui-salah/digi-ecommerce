@@ -422,6 +422,7 @@ const en = {
   "product.yourCoupon": "Your coupon",
   "product.couponOrders": "It can be used for {count} more orders.",
   "product.hasVideo": "Video",
+  "product.inDemand": "In demand",
   "product.related": "You may also like",
   "product.notFoundTitle": "Product not found",
   "product.notFoundCopy":
@@ -841,6 +842,7 @@ const fr = {
   "product.yourCoupon": "Votre code promo",
   "product.couponOrders": "Il peut être utilisé pour encore {count} commandes.",
   "product.hasVideo": "Vidéo",
+  "product.inDemand": "Sur demande",
   "product.related": "Vous aimerez aussi",
   "product.notFoundTitle": "Produit introuvable",
   "product.notFoundCopy":
@@ -1255,6 +1257,7 @@ const ar = {
   "product.yourCoupon": "رمز الخصم الخاص بك",
   "product.couponOrders": "يمكن استخدامه في {count} طلبات أخرى.",
   "product.hasVideo": "فيديو",
+  "product.inDemand": "عند الطلب",
   "product.related": "قد يعجبك أيضًا",
   "product.notFoundTitle": "المنتج غير موجود",
   "product.notFoundCopy": "هذا المنتج غير موجود أو لم يعد متاحًا.",

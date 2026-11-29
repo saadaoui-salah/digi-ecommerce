@@ -13,7 +13,6 @@ export function money(value: string | null | undefined) {
 
 export function ProductCard({ product }: { product: Product }) {
   const { t } = useI18n();
-  const isInstant = product.type === "immediate";
   const promotion = product.promotion;
   const hasDiscount =
     promotion !== null &&
@@ -66,15 +65,6 @@ export function ProductCard({ product }: { product: Product }) {
                   : t("promotion.badgePrice")}
               </span>
             )}
-            <span
-              className={
-                isInstant
-                  ? "shrink-0 rounded-md bg-emerald-500/10 px-2.5 py-1 text-[10px] font-medium text-emerald-700 ring-1 ring-emerald-500/20 ring-inset dark:text-emerald-300"
-                  : "shrink-0 rounded-md bg-amber-500/10 px-2.5 py-1 text-[10px] font-medium text-amber-700 ring-1 ring-amber-500/20 ring-inset dark:text-amber-300"
-              }
-            >
-              {isInstant ? t("home.instantBadge") : t("home.demandBadge")}
-            </span>
           </div>
         </div>
 
