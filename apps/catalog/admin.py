@@ -492,8 +492,16 @@ class PackageAdmin(ActiveOnlyListMixin, ModelAdmin):
         return f"{obj.unused_codes} / {obj.total_codes}"
 
 
+class PackageCodeAdminForm(PackageCodeInlineForm):
+    """Same bulk-friendly textarea as the inline, plus the package picker."""
+
+    class Meta(PackageCodeInlineForm.Meta):
+        fields = ("package", "code", "is_used", "claimed_by", "claimed_at")
+
+
 @admin.register(PackageCode)
 class PackageCodeAdmin(ModelAdmin):
+    form = PackageCodeAdminForm
     list_display = (
         "id",
         "package",
