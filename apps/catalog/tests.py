@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -542,6 +543,26 @@ class BulkPackageCodeTests(TestCase):
             "c@example.com",
         ])
         self.assertEqual([c.password for c in codes], ["pass1", "pass2", "pass3"])
+
+    def test_code_removal_never_breaks_the_stock_constraint(self):
+        staff = get_user_model().objects.create_user(
+            username="stockstaff", password="pass12345", is_staff=True
+        )
+        staff.stock_quantity = 0
+        staff.save(update_fields=["stock_quantity"])
+        category = Category.objects.create(name="Stock", slug="stock")
+        product = Product.objects.create(category=category, name="Stock", slug="stock")
+        package = Package.objects.create(
+            product=product, name="Monthly", price="10.00"
+        )
+        code = PackageCode.objects.create(
+            package=package, code="stock@example.com|secret"
+        )
+        staff.refresh_from_db()
+        self.assertEqual(staff.stock_quantity, 1)
+        code.delete()
+        staff.refresh_from_db()
+        self.assertEqual(staff.stock_quantity, 0)
 
     def test_single_code_still_works(self):
         category = Category.objects.create(name="Single", slug="single")

@@ -11,6 +11,106 @@ import { useI18n } from "@/lib/i18n";
 
 const POLL_MS = 20000;
 
+type Translate = (
+  key: string,
+  vars?: Record<string, string | number>,
+) => string;
+
+const statusLabels: Record<string, string> = {
+  Pending: "orders.statusPending",
+  "In progress": "orders.statusInProgress",
+  "Has problems": "orders.statusHasProblems",
+  Delivered: "orders.statusDelivered",
+  Refunded: "orders.statusRefunded",
+  Cancelled: "orders.statusCancelled",
+};
+
+const statusTitles: Record<string, string> = {
+  "Your order is waiting for an admin": "notify.statusPending",
+  "Your order is in progress": "notify.statusProgress",
+  "Your order has a problem": "notify.statusProblem",
+  "Your order was delivered": "notify.statusDelivered",
+  "Your order was refunded": "notify.statusRefunded",
+  "Your order was cancelled": "notify.statusCancelled",
+};
+
+/** Auto notifications are written in English; show them in the UI language. */
+function notificationText(item: Notification, tr: Translate) {
+  const body = item.body || "";
+  let match: RegExpMatchArray | null;
+
+  if (item.kind === "credit_topup") {
+    match = body.match(/^([\d.,]+)\s*DA was added.*new balance is ([\d.,]+)\s*DA/);
+    return {
+      title: tr("notify.creditTitle"),
+      body: tr("notify.creditBody", {
+        amount: match?.[1] ?? "",
+        balance: match?.[2] ?? "",
+      }),
+    };
+  }
+  if (item.title === "We received your order") {
+    const product = body.replace(
+      /^An admin will start working on (.*) shortly\.$/,
+      "$1",
+    );
+    return {
+      title: tr("notify.receivedTitle"),
+      body: tr("notify.receivedBody", { product }),
+    };
+  }
+  if (item.title.startsWith("New on-demand order #")) {
+    match = body.match(/^(.*) ordered (.*) \((.*)\)\.$/);
+    return {
+      title: tr("notify.newOrderTitle", {
+        id: item.title.split("#")[1] ?? "",
+      }),
+      body: tr("notify.newOrderBody", {
+        user: match?.[1] ?? "",
+        product: match?.[2] ?? "",
+        package: match?.[3] ?? "",
+      }),
+    };
+  }
+  if (item.title === "Your order is ready") {
+    const product = body.split(" — ")[0];
+    return {
+      title: tr("notify.readyTitle"),
+      body: tr("notify.readyBody", { product }),
+    };
+  }
+  if (item.title === "An admin is working on your order") {
+    match = body.match(/^(.*) took over order #(\d+)\.$/);
+    return {
+      title: tr("notify.assignedTitle"),
+      body: tr("notify.assignedBody", {
+        admin: match?.[1] ?? "",
+        id: match?.[2] ?? "",
+      }),
+    };
+  }
+  if (item.title === "Your account has been approved") {
+    return {
+      title: tr("notify.approvedTitle"),
+      body: tr("notify.approvedBody"),
+    };
+  }
+  if (statusTitles[item.title]) {
+    match = body.match(/^Order #(\d+) moved from (.*) to (.*)\.$/);
+    const label = (value: string) =>
+      statusLabels[value] ? tr(statusLabels[value]) : value;
+    return {
+      title: tr(statusTitles[item.title]),
+      body: tr("notify.statusBody", {
+        id: match?.[1] ?? "",
+        previous: label(match?.[2] ?? ""),
+        current: label(match?.[3] ?? ""),
+      }),
+    };
+  }
+  return { title: item.title, body };
+}
+
 /**
  * Notification dropdown driven entirely by CSS: the hidden `.notification-peer`
  * checkbox is toggled by its <label>, and the sibling selectors in
@@ -20,6 +120,7 @@ const POLL_MS = 20000;
  */
 export function NotificationBell() {
   const { t, locale } = useI18n();
+  const tr = t as Translate;
   const { user } = useSession();
   const { notify } = useToast();
   const [items, setItems] = useState<Notification[]>([]);
@@ -37,7 +138,7 @@ export function NotificationBell() {
       if (!firstLoad.current) {
         const fresh = results.filter((item) => !seen.current.has(item.id));
         if (fresh.length > 0) {
-          notify(fresh[0].title, "info");
+          notify(notificationText(fresh[0], tr).title, "info");
         }
       }
       firstLoad.current = false;
@@ -48,7 +149,7 @@ export function NotificationBell() {
     } catch {
       // Notifications are optional — keep the page working without them.
     }
-  }, [notify]);
+  }, [notify, tr]);
 
   useEffect(() => {
     if (!user) return;
@@ -143,7 +244,9 @@ export function NotificationBell() {
               {t("notifications.empty")}
             </p>
           ) : (
-            items.map((item) => (
+            items.map((item) => {
+              const text = notificationText(item, tr);
+              return (
               <div
                 key={item.id}
                 className={`border-b border-border/60 px-4 py-3 last:border-0 ${
@@ -151,18 +254,19 @@ export function NotificationBell() {
                 }`}
               >
                 <p className="text-sm font-medium text-foreground">
-                  {item.title}
+                  {text.title}
                 </p>
-                {item.body && (
+                {text.body && (
                   <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
-                    {item.body}
+                    {text.body}
                   </p>
                 )}
                 <p className="mt-1 text-[11px] text-muted-foreground/80">
                   {formatDate(item.created_at, locale)}
                 </p>
               </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>

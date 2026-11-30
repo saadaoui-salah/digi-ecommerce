@@ -8,7 +8,8 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Value
+from django.db.models.functions import Greatest
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -28,7 +29,9 @@ def move_stock_worth(package, delta: int):
         return
 
     worth = Decimal(package.price) * delta
-    User.objects.filter(is_staff=True).update(stock_worth=F("stock_worth") + worth)
+    User.objects.filter(is_staff=True).update(
+        stock_worth=Greatest(F("stock_worth") + worth, Value(Decimal("0.00")))
+    )
 
 
 def move_stock_quantity(delta: int):
@@ -37,7 +40,7 @@ def move_stock_quantity(delta: int):
         return
 
     User.objects.filter(is_staff=True).update(
-        stock_quantity=F("stock_quantity") + delta
+        stock_quantity=Greatest(F("stock_quantity") + delta, Value(0))
     )
 
 
