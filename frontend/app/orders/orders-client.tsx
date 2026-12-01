@@ -30,31 +30,23 @@ type SoldFilter = "all" | "sold" | "unsold";
 
 const statusStyles: Record<string, string> = {
   pending:
-    "bg-surface-muted text-muted-foreground ring-1 ring-border ring-inset",
-  in_progress:
-    "bg-sky-500/10 text-sky-700 ring-1 ring-sky-500/20 ring-inset dark:text-sky-300",
-  has_problems:
-    "bg-rose-500/10 text-rose-700 ring-1 ring-rose-500/20 ring-inset dark:text-rose-300",
+    "bg-amber-500/10 text-amber-700 ring-1 ring-amber-500/20 ring-inset dark:text-amber-300",
   delivered:
     "bg-emerald-500/10 text-emerald-700 ring-1 ring-emerald-500/20 ring-inset dark:text-emerald-300",
   refunded:
-    "bg-amber-500/10 text-amber-700 ring-1 ring-amber-500/20 ring-inset dark:text-amber-300",
+    "bg-rose-500/10 text-rose-700 ring-1 ring-rose-500/20 ring-inset dark:text-rose-300",
   cancelled:
-    "bg-surface-muted text-muted-foreground ring-1 ring-border ring-inset",
+    "bg-rose-500/10 text-rose-700 ring-1 ring-rose-500/20 ring-inset dark:text-rose-300",
 };
 
 type StatusKey =
   | "orders.statusPending"
-  | "orders.statusInProgress"
-  | "orders.statusHasProblems"
   | "orders.statusDelivered"
   | "orders.statusRefunded"
   | "orders.statusCancelled";
 
 const statusKeys: Record<string, StatusKey> = {
   pending: "orders.statusPending",
-  in_progress: "orders.statusInProgress",
-  has_problems: "orders.statusHasProblems",
   delivered: "orders.statusDelivered",
   refunded: "orders.statusRefunded",
   cancelled: "orders.statusCancelled",
@@ -521,9 +513,13 @@ export function OrdersClient() {
                                     </code>
                                     <CopyButton value={order.code_value} showLabel />
                                   </div>
-                                ) : order.status === "has_problems" ? (
+                                ) : order.status === "refunded" ? (
                                   <span className="text-xs text-rose-600 dark:text-rose-400">
-                                    {t("orders.hasProblems")}
+                                    {t("orders.refundedNote")}
+                                  </span>
+                                ) : order.status === "cancelled" ? (
+                                  <span className="text-xs text-rose-600 dark:text-rose-400">
+                                    {t("orders.cancelledNote")}
                                   </span>
                                 ) : (
                                   <span className="text-xs text-muted-foreground">

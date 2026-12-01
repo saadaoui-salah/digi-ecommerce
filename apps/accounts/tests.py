@@ -13,7 +13,6 @@ from apps.accounts.models import (
     Notification,
     NotificationKind,
     Order,
-    OrderReport,
     OrderStatus,
     Referral,
     Region,
@@ -1334,7 +1333,7 @@ class OnDemandWorkflowTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         order.refresh_from_db()
         self.assertEqual(order.assigned_to, self.admin)
-        self.assertEqual(order.status, OrderStatus.IN_PROGRESS)
+        self.assertEqual(order.status, OrderStatus.PENDING)
 
         self.assertTrue(
             Notification.objects.filter(
@@ -1373,13 +1372,13 @@ class OnDemandWorkflowTests(APITestCase):
 
         response = self.client.post(
             f"/api/auth/orders/{order.pk}/status/",
-            {"status": OrderStatus.IN_PROGRESS},
+            {"status": OrderStatus.CANCELLED},
             format="json",
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         order.refresh_from_db()
-        self.assertEqual(order.status, OrderStatus.IN_PROGRESS)
+        self.assertEqual(order.status, OrderStatus.CANCELLED)
         self.assertTrue(
             Notification.objects.filter(
                 recipient=self.customer,
@@ -1388,65 +1387,22 @@ class OnDemandWorkflowTests(APITestCase):
             ).exists()
         )
 
-    def test_problems_require_a_report(self):
+    def test_refunding_a_pending_order_clears_debt_then_balance(self):
         order = self._place_order()
+        self.customer.owed = Decimal("50.00")
+        self.customer.save(update_fields=["owed"])
         self._login_admin()
 
         response = self.client.post(
             f"/api/auth/orders/{order.pk}/status/",
-            {"status": OrderStatus.HAS_PROBLEMS},
-            format="json",
-        )
-
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        order.refresh_from_db()
-        self.assertEqual(order.status, OrderStatus.PENDING)
-
-    def test_problems_with_a_report_are_stored(self):
-        order = self._place_order()
-        self._login_admin()
-
-        response = self.client.post(
-            f"/api/auth/orders/{order.pk}/status/",
-            {
-                "status": OrderStatus.HAS_PROBLEMS,
-                "report": {
-                    "title": "Missing reference files",
-                    "details": "The customer did not send the logo.",
-                },
-            },
+            {"status": OrderStatus.REFUNDED},
             format="json",
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        order.refresh_from_db()
-        self.assertEqual(order.status, OrderStatus.HAS_PROBLEMS)
-        report = order.reports.get()
-        self.assertEqual(report.title, "Missing reference files")
-        self.assertEqual(report.author, self.admin)
-
-    def test_delivering_keeps_the_reports_on_the_order(self):
-        order = self._place_order()
-        self._login_admin()
-        self.client.post(
-            f"/api/auth/orders/{order.pk}/status/",
-            {
-                "status": OrderStatus.HAS_PROBLEMS,
-                "report": {"title": "Missing reference files"},
-            },
-            format="json",
-        )
-
-        response = self.client.post(
-            f"/api/auth/orders/{order.pk}/status/",
-            {"status": OrderStatus.DELIVERED},
-            format="json",
-        )
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        # The report is a note: it stays with the order for the history.
-        report = order.reports.get()
-        self.assertEqual(report.title, "Missing reference files")
+        self.customer.refresh_from_db()
+        self.assertEqual(self.customer.owed, Decimal("0.00"))
+        self.assertEqual(self.customer.credit, Decimal("450.00"))
 
     def test_customers_cannot_change_the_status(self):
         order = self._place_order()
@@ -1574,7 +1530,7 @@ class AdminTests(APITestCase):
         self.assertEqual(response.status_code, 302)
         order.refresh_from_db()
         self.assertEqual(order.assigned_to, staff)
-        self.assertEqual(order.status, OrderStatus.IN_PROGRESS)
+        self.assertEqual(order.status, OrderStatus.PENDING)
 
     def test_unfold_dashboard_renders(self):
         User.objects.create_superuser(

@@ -27,12 +27,7 @@ from .charts import bar_chart, line_chart
 from .models import AnalyticsPeriod, AnalyticsRun, SalesAggregate
 
 #: Orders that never reach the customer are not a sale.
-COUNTED_STATUSES = (
-    OrderStatus.PENDING,
-    OrderStatus.IN_PROGRESS,
-    OrderStatus.HAS_PROBLEMS,
-    OrderStatus.DELIVERED,
-)
+COUNTED_STATUSES = (OrderStatus.PENDING, OrderStatus.DELIVERED)
 
 #: How far back the daily job looks for changes by default.
 DEFAULT_LOOKBACK_DAYS = 30

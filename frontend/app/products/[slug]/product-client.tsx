@@ -149,10 +149,15 @@ export function ProductClient({
             }),
           },
         );
-        // Every claimed code belongs to the customer, so show them all —
-        // a bulk order delivers one code per requested quantity.
-        const claimed = await api<PackageCode[]>("/auth/codes/");
-        setDelivered(claimed);
+        // Only instant orders claim codes. A demand order is handled by staff,
+        // so there is nothing to fetch — and a failed code lookup must never
+        // turn a successful order into an error.
+        if (selected.type === "immediate") {
+          const claimed = await api<PackageCode[]>("/auth/codes/").catch(
+            () => [],
+          );
+          setDelivered(claimed);
+        }
         setBuyDone(true);
         notify(t("product.orderPlaced"), "success");
         setTimeout(() => setBuyDone(false), 2500);
@@ -177,7 +182,7 @@ export function ProductClient({
         setBuying(false);
       }
     },
-    [product, selected, t, notify],
+    [product, selected, quantity, t, notify],
   );
 
   const handleBuy = useCallback(async () => {

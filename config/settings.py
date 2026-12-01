@@ -232,11 +232,6 @@ UNFOLD = {
                         "icon": "notifications",
                         "link": reverse_lazy("admin:accounts_notification_changelist"),
                     },
-                    {
-                        "title": _("Order reports"),
-                        "icon": "report",
-                        "link": reverse_lazy("admin:accounts_orderreport_changelist"),
-                    },
                 ],
             },
             {
