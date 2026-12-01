@@ -113,6 +113,7 @@ class User(AbstractUser):
         max_digits=12,
         decimal_places=2,
         default=Decimal("0.00"),
+        verbose_name="balance",
     )
     free_spend = models.BooleanField(
         default=False,
@@ -126,9 +127,10 @@ class User(AbstractUser):
         max_digits=12,
         decimal_places=2,
         default=Decimal("0.00"),
+        verbose_name="credit",
         help_text=(
             "How much this customer owes the store from free-spend purchases. "
-            "Kept apart from credit, which is what they can spend."
+            "Kept apart from balance, which is what they can spend."
         ),
     )
     # Counters of the customer's activity. They are kept up to date by the

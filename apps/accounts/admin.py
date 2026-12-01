@@ -47,19 +47,22 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
     add_form = UserCreationForm
     change_password_form = AdminPasswordChangeForm
     list_display = (
-        "username",
-        "email",
+        "full_name",
+        "phone",
         "credit",
         "owed",
         "is_approved",
-        "is_sub_admin",
-        "is_staff",
         "stock_worth",
         "accepts_referrals",
         "referral_percentage",
         "is_active",
         "date_joined",
     )
+    list_display_links = ("full_name",)
+
+    @admin.display(description="Full name", ordering="first_name")
+    def full_name(self, obj):
+        return obj.get_full_name() or obj.username
     list_filter = ("is_approved", "is_sub_admin", "is_staff", "is_superuser", "is_active")
     search_fields = ("username", "email", "phone", "first_name", "last_name")
     autocomplete_fields = ("wilaya", "daira")
