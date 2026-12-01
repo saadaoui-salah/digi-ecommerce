@@ -249,7 +249,7 @@ def create_order(
             user,
             NotificationKind.ORDER_DELIVERED,
             "Your order is ready",
-            f"{product.name} — your code is available in the orders page.",
+            f"{product.name} — your code: {order.code}",
             order=order,
         )
     else:
@@ -339,7 +339,7 @@ def change_status(order, status, admin=None, report=None, note=""):
             order.user,
             NotificationKind.ORDER_DELIVERED,
             "Your order is ready",
-            f"{order.product_name} — your code is available in the orders page.",
+            f"{order.product_name} — your code: {order.code}",
             order=order,
         )
 

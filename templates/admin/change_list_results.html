@@ -23,8 +23,8 @@
       // Do not navigate when the staff member is selecting text in a cell.
       if (window.getSelection && window.getSelection().toString()) return;
 
-      // The first column of an admin row links to the object's change form.
-      var link = row.querySelector("td a[href]");
+      // The change-form link can live in a <th> (the ID column) or a <td>.
+      var link = row.querySelector('a[href*="/change/"]');
       if (!link) return;
 
       event.preventDefault();

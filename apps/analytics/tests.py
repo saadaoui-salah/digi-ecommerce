@@ -37,7 +37,7 @@ def make_order(
         user=user,
         product=product,
         package=package,
-        code=code,
+        code=code.code,
         product_name=product.name,
         product_slug=product.slug,
         category_name=product.category.name,

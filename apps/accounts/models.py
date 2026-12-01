@@ -693,13 +693,10 @@ class Order(models.Model):
         related_name="orders",
         help_text="Sub package, e.g. the country of a grouped product.",
     )
-    code = models.OneToOneField(
-        "catalog.PackageCode",
-        on_delete=models.SET_NULL,
-        null=True,
+    code = models.CharField(
+        max_length=500,
         blank=True,
-        related_name="order",
-        help_text="A code is delivered to one order only.",
+        help_text="The credentials delivered for an on-demand order.",
     )
     # Snapshots keep the history readable when the catalog changes.
     product_name = models.CharField(max_length=200)
@@ -791,7 +788,7 @@ class Order(models.Model):
 
     @property
     def code_value(self):
-        return self.code.code if self.code_id else ""
+        return self.code or ""
 
     @property
     def code_masked(self):
@@ -801,7 +798,7 @@ class Order(models.Model):
 
     @property
     def code_ready(self):
-        return bool(self.code_id and self.code_value)
+        return bool(self.code_value)
 
 
 class OrderReport(models.Model):

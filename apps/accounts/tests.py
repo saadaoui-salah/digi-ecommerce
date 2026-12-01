@@ -665,7 +665,7 @@ class OrderApiTests(APITestCase):
         self.assertEqual(code.claimed_by, self.user)
 
         order = Order.objects.get(pk=response.data["id"])
-        self.assertEqual(order.code, code)
+        self.assertEqual(order.code, code.code)
         self.assertEqual(order.user, self.user)
 
     def test_creating_an_instant_order_takes_the_code_out_of_the_stock(self):
@@ -924,7 +924,7 @@ class OrderApiTests(APITestCase):
         order.refresh_from_db()
         self.assertEqual(order.sold_price, Decimal("40.00"))
         self.assertIsNotNone(order.sold_at)
-        self.assertEqual(order.code, code)
+        self.assertEqual(order.code, code.code)
 
     def test_a_sold_price_can_be_cleared(self):
         PackageCode.objects.create(
@@ -1979,7 +1979,9 @@ class ConcurrentCodeTests(APITestCase):
 
         self.code.refresh_from_db()
         self.assertTrue(self.code.is_used)
-        self.assertEqual(self.code.order.user.email, "first@example.com")
+        self.assertEqual(
+            Order.objects.get(code=self.code.code).user.email, "first@example.com"
+        )
         # The order of the second customer did not take the code.
         self.assertEqual(Order.objects.count(), 1)
 
