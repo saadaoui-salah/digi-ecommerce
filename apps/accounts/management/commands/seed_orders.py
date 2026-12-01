@@ -116,7 +116,7 @@ class Command(BaseCommand):
                         product=product,
                         package=package,
                         group=group,
-                        code=code,
+                        code=code.code if code is not None else "",
                         product_name=product.name,
                         product_slug=product.slug,
                         category_name=product.category.name,

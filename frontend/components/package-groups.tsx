@@ -47,10 +47,10 @@ export function PackagePicker({
               disabled={!pkg.is_available}
               onClick={() => onSelectPackage(pkg)}
               className={cn(
-                "btn-animate flex w-full flex-col items-start gap-0.5 rounded-lg border px-3 py-2.5 text-start text-sm transition-colors disabled:cursor-not-allowed disabled:bg-surface-muted/60 disabled:text-muted-foreground",
+                "btn-animate flex w-full flex-col items-start gap-0.5 rounded-lg border border-white/80 bg-card px-3 py-2.5 text-start text-sm text-foreground transition-colors dark:border-white/30 disabled:cursor-not-allowed disabled:bg-surface-muted/60 disabled:text-muted-foreground",
                 selected
-                  ? "border-primary bg-primary/10 font-medium text-foreground"
-                  : "border-border bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground",
+                  ? "bg-primary/10 font-medium shadow-lg shadow-primary/10 ring-1 ring-white/40"
+                  : "hover:bg-card/80",
               )}
             >
               <span className="truncate">{pkg.name}</span>

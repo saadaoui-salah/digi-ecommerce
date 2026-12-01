@@ -74,9 +74,10 @@ function notificationText(item: Notification, tr: Translate) {
   }
   if (item.title === "Your order is ready") {
     const product = body.split(" — ")[0];
+    const code = body.split("your code: ")[1] ?? "";
     return {
       title: tr("notify.readyTitle"),
-      body: tr("notify.readyBody", { product }),
+      body: tr("notify.readyBody", { product, code }),
     };
   }
   if (item.title === "An admin is working on your order") {

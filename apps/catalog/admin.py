@@ -352,7 +352,7 @@ class PackageCodeInlineForm(forms.ModelForm):
         required=False,
         widget=forms.Textarea(
             attrs={
-                "rows": 2,
+                "rows": 4,
                 "placeholder": "email:password  email:password  …",
             }
         ),
@@ -384,7 +384,7 @@ class PackageCodeInlineForm(forms.ModelForm):
 class PackageCodeInline(TabularInline):
     model = PackageCode
     form = PackageCodeInlineForm
-    extra = 1
+    extra = 5
     fields = ("code", "is_used", "claimed_by", "claimed_at")
     readonly_fields = ("claimed_at",)
     autocomplete_fields = ("claimed_by",)

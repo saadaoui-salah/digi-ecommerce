@@ -192,7 +192,7 @@ class OrderListCreateView(generics.ListCreateAPIView):
         # annotation, so a page of orders costs one query (plus the count).
         queryset = (
             Order.objects.filter(user=self.request.user)
-            .select_related("code", "product", "package", "group", "assigned_to")
+            .select_related("product", "package", "group", "assigned_to")
             .annotate(reports_count=Count("reports"))
         )
 
@@ -259,7 +259,7 @@ class OrderListCreateView(generics.ListCreateAPIView):
                     package=package,
                     product=product,
                     group=package.group,
-                    code=codes[0] if codes else None,
+                    code=codes[0].code if codes else "",
                     price=price,
                     quantity=quantity,
                     buyer_info=serializer.validated_data.get("buyer_info", ""),

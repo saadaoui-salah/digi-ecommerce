@@ -232,7 +232,7 @@ class OrderAdmin(ModelAdmin):
     )
     list_filter = ("status", "assigned_to", "created_at")
     search_fields = ("user__email", "user__username", "product_name", "package_name")
-    autocomplete_fields = ("user", "product", "package", "group", "code", "assigned_to")
+    autocomplete_fields = ("user", "product", "package", "group", "assigned_to")
     readonly_fields = ("created_at", "code_masked", "assigned_at", "sold_at")
     actions = ("attach_code",)
     change_list_template = "admin/accounts/order/change_list.html"
@@ -351,7 +351,7 @@ class OrderAdmin(ModelAdmin):
         return (
             super()
             .get_queryset(request)
-            .select_related("user", "product", "package", "group", "code")
+            .select_related("user", "product", "package", "group")
         )
 
     @admin.display(description="Code")
@@ -361,7 +361,7 @@ class OrderAdmin(ModelAdmin):
     @admin.action(description="Attach the next available code")
     def attach_code(self, request, queryset):
         attached = 0
-        for order in queryset.filter(code__isnull=True).select_related("package"):
+        for order in queryset.filter(code="").select_related("package"):
             code = (
                 PackageCode.objects.filter(
                     package=order.package, is_used=False
@@ -375,7 +375,7 @@ class OrderAdmin(ModelAdmin):
             code.claimed_by = order.user
             code.claimed_at = order.created_at
             code.save(update_fields=["is_used", "claimed_by", "claimed_at"])
-            order.code = code
+            order.code = code.code
             order.status = OrderStatus.DELIVERED
             order.save(update_fields=["code", "status"])
             attached += 1
