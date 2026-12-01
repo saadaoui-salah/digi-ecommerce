@@ -38,11 +38,7 @@ from .models import (
 from .services import pay_referral
 
 #: The on-demand statuses that still wait for the customer.
-PENDING_DEMAND_STATUSES = (
-    OrderStatus.PENDING,
-    OrderStatus.IN_PROGRESS,
-    OrderStatus.HAS_PROBLEMS,
-)
+PENDING_DEMAND_STATUSES = (OrderStatus.PENDING,)
 
 
 @receiver(post_save, sender=Credit)
@@ -84,7 +80,7 @@ def notify_credit_transaction(sender, instance, created, **kwargs):
         title="Credit added to your account",
         body=(
             f"{Decimal(instance.amount):.2f} DA was added to your balance. "
-            f"Your new balance is {Decimal(instance.user.credit):.2f} DA."
+            f"Your new balance is {Decimal(instance.balance_after or 0):.2f} DA."
         ),
     )
 

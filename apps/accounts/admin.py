@@ -1,3 +1,5 @@
+import copy
+
 from django.contrib import admin
 from django.contrib import messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
@@ -11,17 +13,9 @@ from django.core.exceptions import PermissionDenied
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.forms import AdminPasswordChangeForm
 
-from apps.catalog.models import PackageCode
+from apps.catalog.models import ItemType, PackageCode
 
 from .forms import UserChangeForm, UserCreationForm
-from .models import (
-    Notification,
-    Order,
-    OrderReport,
-    OrderStatus,
-    Transaction,
-    User,
-)
 from .models import (
     Daira,
     Coupon,
@@ -30,7 +24,6 @@ from .models import (
     Notification,
     NotificationKind,
     Order,
-    OrderReport,
     OrderStatus,
     Referral,
     Region,
@@ -194,20 +187,6 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
             )
 
 
-@admin.register(OrderReport)
-class OrderReportAdmin(ModelAdmin):
-    list_display = (
-        "id",
-        "order",
-        "title",
-        "author",
-        "created_at",
-    )
-    search_fields = ("title", "details", "order__product_name", "author__email")
-    autocomplete_fields = ("order", "author")
-    readonly_fields = ("created_at",)
-
-
 @admin.register(Notification)
 class NotificationAdmin(ModelAdmin):
     list_display = ("id", "recipient", "kind", "title", "order", "is_read", "created_at")
@@ -236,7 +215,13 @@ class OrderAdmin(ModelAdmin):
     list_filter = ("status", "assigned_to", "created_at")
     search_fields = ("user__email", "user__username", "product_name", "package_name")
     autocomplete_fields = ("user", "product", "package", "group", "assigned_to")
-    readonly_fields = ("created_at", "code_masked", "assigned_at", "sold_at")
+    readonly_fields = (
+        "created_at",
+        "code_masked",
+        "code_state",
+        "assigned_at",
+        "sold_at",
+    )
     actions = ("attach_code",)
     change_list_template = "admin/accounts/order/change_list.html"
 
@@ -297,11 +282,7 @@ class OrderAdmin(ModelAdmin):
         """Custom page to work through the on-demand orders."""
         orders = (
             Order.objects.filter(
-                status__in=(
-                    OrderStatus.PENDING,
-                    OrderStatus.IN_PROGRESS,
-                    OrderStatus.HAS_PROBLEMS,
-                )
+                status__in=(OrderStatus.PENDING,)
             )
             .select_related("user", "package", "group", "assigned_to")
             .order_by("status", "created_at")
@@ -318,22 +299,11 @@ class OrderAdmin(ModelAdmin):
                 messages.success(request, f"Order #{order.pk} is yours now.")
             elif action == "status":
                 status = request.POST.get("status")
-                report = None
-                title = (request.POST.get("report_title") or "").strip()
-                details = (request.POST.get("report_details") or "").strip()
-                if status == OrderStatus.HAS_PROBLEMS and title:
-                    report = OrderReport.objects.create(
-                        order=order,
-                        author=request.user,
-                        title=title,
-                        details=details,
-                    )
                 try:
                     change_status(
                         order,
                         status,
                         admin=request.user,
-                        report=report,
                         note=(request.POST.get("note") or "").strip(),
                     )
                     messages.success(request, f"Order #{order.pk} updated.")
@@ -349,6 +319,47 @@ class OrderAdmin(ModelAdmin):
             "opts": self.model._meta,
         }
         return TemplateResponse(request, "admin/accounts/order/processing.html", context)
+
+    @admin.display(description="Code")
+    def code_state(self, obj):
+        if obj.status == OrderStatus.REFUNDED:
+            return "Money is refunded"
+        if obj.status == OrderStatus.CANCELLED:
+            return "Order is cancelled"
+        return obj.code or "—"
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if obj is not None and obj.status in (
+            OrderStatus.REFUNDED,
+            OrderStatus.CANCELLED,
+        ):
+            fieldsets = copy.deepcopy(fieldsets)
+            for _, options in fieldsets:
+                fields = options.get("fields", ())
+                options["fields"] = tuple(
+                    "code_state" if field == "code" else field for field in fields
+                )
+        return fieldsets
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        form = super().get_form(request, obj, change=change, **kwargs)
+        status_field = form.base_fields.get("status")
+        if status_field is not None:
+            if obj is not None and obj.package_id and obj.package.type != ItemType.DEMAND:
+                status_field.choices = [(OrderStatus.DELIVERED, "Delivered")]
+            else:
+                status_field.choices = [
+                    (value, label)
+                    for value, label in OrderStatus.choices
+                    if value in (
+                        OrderStatus.PENDING,
+                        OrderStatus.DELIVERED,
+                        OrderStatus.REFUNDED,
+                        OrderStatus.CANCELLED,
+                    )
+                ]
+        return form
 
     def get_queryset(self, request):
         return (

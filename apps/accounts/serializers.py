@@ -12,7 +12,6 @@ from .models import (
     CreditKind,
     Notification,
     Order,
-    OrderReport,
     Referral,
     Transaction,
     User,
@@ -330,35 +329,12 @@ class NotificationSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class OrderReportSerializer(serializers.ModelSerializer):
-    author_name = serializers.SerializerMethodField()
-
-    class Meta:
-        model = OrderReport
-        fields = (
-            "id",
-            "order",
-            "author",
-            "author_name",
-            "title",
-            "details",
-            "created_at",
-        )
-        read_only_fields = ("id", "order", "author", "author_name", "created_at")
-
-    def get_author_name(self, obj):
-        if obj.author is None:
-            return ""
-        return obj.author.get_full_name() or obj.author.username
-
-
 class OrderSerializer(serializers.ModelSerializer):
     code_masked = serializers.CharField(read_only=True)
     code_ready = serializers.BooleanField(read_only=True)
     code_value = serializers.CharField(read_only=True)
     is_sold = serializers.BooleanField(read_only=True)
     assigned_to_name = serializers.SerializerMethodField()
-    reports_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
@@ -384,7 +360,6 @@ class OrderSerializer(serializers.ModelSerializer):
             "code_value",
             "assigned_to",
             "assigned_to_name",
-            "reports_count",
             "created_at",
         )
         read_only_fields = fields
@@ -393,10 +368,6 @@ class OrderSerializer(serializers.ModelSerializer):
         if obj.assigned_to is None:
             return ""
         return obj.assigned_to.get_full_name() or obj.assigned_to.username
-
-    def get_reports_count(self, obj):
-        return getattr(obj, "reports_count", obj.reports.count())
-
 
 class OrderSoldSerializer(serializers.Serializer):
     """Record what the customer resold this order for."""
@@ -437,13 +408,6 @@ class OrderCreateSerializer(serializers.Serializer):
             )
         attrs["buyer_info"] = buyer_info
         return attrs
-
-
-class OrderReportCreateSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = OrderReport
-        fields = ("title", "details")
-        read_only_fields = fields
 
 
 class TransactionSerializer(serializers.ModelSerializer):

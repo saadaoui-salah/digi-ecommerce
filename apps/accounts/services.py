@@ -275,9 +275,7 @@ def assign_order(order, admin):
     """An admin takes the order: it is theirs and the work starts."""
     order.assigned_to = admin
     order.assigned_at = algeria_now()
-    if order.status in (OrderStatus.PENDING, OrderStatus.HAS_PROBLEMS):
-        order.status = OrderStatus.IN_PROGRESS
-    order.save(update_fields=["assigned_to", "assigned_at", "status"])
+    order.save(update_fields=["assigned_to", "assigned_at"])
 
     notify(
         order.user,
@@ -296,16 +294,31 @@ def assign_order(order, admin):
 
 
 @db_transaction.atomic
-def change_status(order, status, admin=None, report=None, note=""):
+def change_status(order, status, admin=None, note=""):
     """Move an order to another status and notify the customer."""
     status = OrderStatus(status)
 
-    if status == OrderStatus.HAS_PROBLEMS and report is None:
-        # A problem needs a note: the staff write down what went wrong.
-        if not order.reports.exists():
-            raise ValueError("A report is required to flag a problem.")
-
     previous = order.status
+
+    # A pending on-demand order that gets refunded gives the money back. Any
+    # free-spend debt is cleared first, the rest goes to the spendable balance.
+    if status == OrderStatus.REFUNDED and previous == OrderStatus.PENDING:
+        remaining = Decimal(order.price) * max(1, order.quantity or 1)
+        User = get_user_model()
+        account = User.objects.select_for_update().get(pk=order.user_id)
+        changed = []
+        owed = Decimal(account.owed)
+        if owed > 0:
+            cleared = min(owed, remaining)
+            account.owed = owed - cleared
+            remaining -= cleared
+            changed.append("owed")
+        if remaining > 0:
+            account.credit = Decimal(account.credit) + remaining
+            changed.append("credit")
+        if changed:
+            account.save(update_fields=changed)
+
     order.status = status
     fields = ["status"]
     if status == OrderStatus.DELIVERED and order.assigned_to is None and admin:
@@ -315,8 +328,6 @@ def change_status(order, status, admin=None, report=None, note=""):
 
     titles = {
         OrderStatus.PENDING: "Your order is waiting for an admin",
-        OrderStatus.IN_PROGRESS: "Your order is in progress",
-        OrderStatus.HAS_PROBLEMS: "Your order has a problem",
         OrderStatus.DELIVERED: "Your order was delivered",
         OrderStatus.REFUNDED: "Your order was refunded",
         OrderStatus.CANCELLED: "Your order was cancelled",

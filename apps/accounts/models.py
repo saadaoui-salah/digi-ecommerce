@@ -19,8 +19,6 @@ class TransactionKind(models.TextChoices):
 
 class OrderStatus(models.TextChoices):
     PENDING = "pending", "Pending"
-    IN_PROGRESS = "in_progress", "In progress"
-    HAS_PROBLEMS = "has_problems", "Has problems"
     DELIVERED = "delivered", "Delivered"
     REFUNDED = "refunded", "Refunded"
     CANCELLED = "cancelled", "Cancelled"
@@ -31,7 +29,6 @@ class NotificationKind(models.TextChoices):
     ORDER_ASSIGNED = "order_assigned", "Order assigned"
     STATUS_CHANGED = "status_changed", "Status changed"
     ORDER_DELIVERED = "order_delivered", "Order delivered"
-    REPORT_CREATED = "report_created", "Report created"
     ACCOUNT_APPROVED = "account_approved", "Account approved"
     CREDIT_TOPUP = "credit_topup", "Credit top-up"
     REFERRAL = "referral", "Referral"
@@ -771,11 +768,7 @@ class Order(models.Model):
         """On-demand orders need an admin to work on them."""
         if self.product is not None:
             return self.product.type == "demand"
-        return self.status in (
-            OrderStatus.PENDING,
-            OrderStatus.IN_PROGRESS,
-            OrderStatus.HAS_PROBLEMS,
-        )
+        return self.status == OrderStatus.PENDING
 
     @property
     def is_instant(self):
@@ -801,40 +794,6 @@ class Order(models.Model):
     @property
     def code_ready(self):
         return bool(self.code_value)
-
-
-class OrderReport(models.Model):
-    """A problem an admin ran into while handling an on-demand order.
-
-    It is a note: the title and the details the staff wrote down when the
-    issue happened. A report is required before an order can move to the
-    `has_problems` status, and it stays attached to the order for the history.
-    """
-
-    order = models.ForeignKey(
-        Order, on_delete=models.CASCADE, related_name="reports"
-    )
-    author = models.ForeignKey(
-        User,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="order_reports",
-    )
-    title = models.CharField(max_length=200)
-    details = models.TextField(blank=True)
-    created_at = models.DateTimeField(default=algeria_now)
-
-    class Meta:
-        ordering = ("-created_at", "-id")
-        verbose_name_plural = "order reports"
-        # The column the admin filters by and sorts by.
-        indexes = [
-            models.Index(fields=("created_at",), name="accounts_report_created_idx"),
-        ]
-
-    def __str__(self):
-        return f"{self.order_id} - {self.title}"
 
 
 class Notification(models.Model):

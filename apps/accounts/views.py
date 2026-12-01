@@ -27,7 +27,6 @@ from .models import (
     Notification,
     NotificationKind,
     Order,
-    OrderReport,
     OrderStatus,
     Transaction,
     TransactionKind,
@@ -40,8 +39,6 @@ from .serializers import (
     LoginSerializer,
     NotificationSerializer,
     OrderCreateSerializer,
-    OrderReportCreateSerializer,
-    OrderReportSerializer,
     OrderSerializer,
     OrderSoldSerializer,
     DairaSerializer,
@@ -193,7 +190,6 @@ class OrderListCreateView(generics.ListCreateAPIView):
         queryset = (
             Order.objects.filter(user=self.request.user)
             .select_related("product", "package", "group", "assigned_to")
-            .annotate(reports_count=Count("reports"))
         )
 
         search = self.request.query_params.get("search", "").strip()
@@ -408,22 +404,11 @@ class OrderStatusView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        report = None
-        report_data = request.data.get("report")
-        if isinstance(report_data, dict) and report_data.get("title"):
-            report = OrderReport.objects.create(
-                order=order,
-                author=request.user,
-                title=report_data["title"][:200],
-                details=report_data.get("details", ""),
-            )
-
         try:
             change_status(
                 order,
                 new_status,
                 admin=request.user,
-                report=report,
                 note=request.data.get("note", ""),
             )
         except ValueError as error:
@@ -433,34 +418,6 @@ class OrderStatusView(APIView):
             )
 
         return Response(OrderSerializer(order).data)
-
-
-class OrderReportListCreateView(generics.ListCreateAPIView):
-    """The reports attached to an order."""
-
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get_queryset(self):
-        order = get_object_or_404(Order, pk=self.kwargs["order_id"])
-        if self.request.user.is_staff or order.user_id == self.request.user.pk:
-            return order.reports.select_related("author")
-        return OrderReport.objects.none()
-
-    def get_serializer_class(self):
-        if self.request.method == "POST":
-            return OrderReportCreateSerializer
-        return OrderReportSerializer
-
-    def create(self, request, *args, **kwargs):
-        if not request.user.is_staff:
-            raise PermissionDenied("Only staff can write a report.")
-        order = get_object_or_404(Order, pk=self.kwargs["order_id"])
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        report = serializer.save(order=order, author=request.user)
-        return Response(
-            OrderReportSerializer(report).data, status=status.HTTP_201_CREATED
-        )
 
 
 class NotificationListView(generics.ListAPIView):
