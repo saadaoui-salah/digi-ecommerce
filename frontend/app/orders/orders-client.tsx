@@ -5,6 +5,8 @@ import {
   BadgeDollarSign,
   Check,
   ChevronLeft,
+  Eye,
+  EyeOff,
   ChevronRight,
   Loader2,
   Search,
@@ -27,6 +29,11 @@ import { formatDate } from "@/lib/datetime";
 const PAGE_SIZE = 10;
 
 type SoldFilter = "all" | "sold" | "unsold";
+
+function maskCode(value: string) {
+  if (value.length <= 12) return value;
+  return `${value.slice(0, 4)}…${value.slice(-4)}`;
+}
 
 const statusStyles: Record<string, string> = {
   pending:
@@ -66,6 +73,7 @@ export function OrdersClient() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draftPrice, setDraftPrice] = useState("");
   const [savingId, setSavingId] = useState<number | null>(null);
+  const [revealed, setRevealed] = useState<Record<number, boolean>>({});
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -505,12 +513,37 @@ export function OrdersClient() {
                               <td className="px-5 py-4">
                                 {order.status === "delivered" && order.code_ready ? (
                                   <div className="flex items-center gap-2">
-                                    <code
-                                      title={order.code_value}
-                                      className="rounded-md bg-surface-muted px-2 py-1 font-mono text-xs text-foreground"
-                                    >
-                                      {order.code_masked}
+                                    <code className="rounded-md bg-surface-muted px-2 py-1 font-mono text-xs text-foreground">
+                                      {revealed[order.id]
+                                        ? order.code_value
+                                        : maskCode(order.code_value)}
                                     </code>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setRevealed((current) => ({
+                                          ...current,
+                                          [order.id]: !current[order.id],
+                                        }))
+                                      }
+                                      title={
+                                        revealed[order.id]
+                                          ? t("orders.hideCode")
+                                          : t("orders.showCode")
+                                      }
+                                      aria-label={
+                                        revealed[order.id]
+                                          ? t("orders.hideCode")
+                                          : t("orders.showCode")
+                                      }
+                                      className="btn-animate grid size-8 place-items-center rounded-lg border border-border bg-card/60 text-muted-foreground hover:border-foreground/20 hover:text-foreground"
+                                    >
+                                      {revealed[order.id] ? (
+                                        <EyeOff className="size-3.5" />
+                                      ) : (
+                                        <Eye className="size-3.5" />
+                                      )}
+                                    </button>
                                     <CopyButton value={order.code_value} showLabel />
                                   </div>
                                 ) : order.status === "refunded" ? (

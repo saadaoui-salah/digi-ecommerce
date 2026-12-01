@@ -6,6 +6,7 @@ import {
   Oxanium,
 } from "next/font/google";
 
+import { PopupProvider } from "@/components/notification-popup";
 import { ReferralCapture } from "@/components/referral-capture";
 import { SessionProvider } from "@/components/use-session";
 import { ToastProvider } from "@/components/toast";
@@ -63,10 +64,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
         <I18nProvider>
           <ToastProvider>
-            <SessionProvider>
-              <ReferralCapture />
-              {children}
-            </SessionProvider>
+            <PopupProvider>
+              <SessionProvider>
+                <ReferralCapture />
+                {children}
+              </SessionProvider>
+            </PopupProvider>
           </ToastProvider>
         </I18nProvider>
       </body>

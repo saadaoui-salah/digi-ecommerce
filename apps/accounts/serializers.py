@@ -40,6 +40,9 @@ class RegisterSerializer(serializers.ModelSerializer):
     last_name = serializers.CharField(required=True)
     email = serializers.EmailField(required=True)
     phone = serializers.CharField(required=True, max_length=20)
+    shop_name = serializers.CharField(
+        required=False, allow_blank=True, max_length=100
+    )
     password = serializers.CharField(write_only=True, min_length=8)
     wilaya = serializers.PrimaryKeyRelatedField(
         queryset=Wilaya.objects.filter(is_active=True),
@@ -66,6 +69,7 @@ class RegisterSerializer(serializers.ModelSerializer):
             "username",
             "email",
             "phone",
+            "shop_name",
             "first_name",
             "last_name",
             "credit",
@@ -251,6 +255,7 @@ class UserSerializer(serializers.ModelSerializer):
             "phone",
             "first_name",
             "last_name",
+            "shop_name",
             "credit",
             "owed",
             "free_spend",
@@ -270,6 +275,7 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = (
             "id",
             "username",
+            "shop_name",
             "credit",
             "owed",
             "free_spend",
@@ -322,6 +328,10 @@ class NotificationSerializer(serializers.ModelSerializer):
             "kind",
             "title",
             "body",
+            "title_fr",
+            "body_fr",
+            "title_ar",
+            "body_ar",
             "is_read",
             "order_id",
             "created_at",

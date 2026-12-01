@@ -351,8 +351,9 @@ class Package(models.Model):
         null=True,
         blank=True,
         help_text=(
-            "Instant packages: how many codes they still hold — the signals "
-            "keep it up to date. Demand packages: how many can still be sold."
+            "How many codes the package still holds — the signals keep it up "
+            "to date for both instant and demand packages. Demand packages "
+            "that hold no codes stay 'in demand' in the storefront."
         ),
     )
     requires_info = models.BooleanField(

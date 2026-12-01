@@ -1,15 +1,18 @@
 import copy
+from decimal import Decimal
 
 from django.contrib import admin
 from django.contrib import messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.db import transaction
 from django.db.models import Count
 from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
-from django.urls import path
+from django.urls import path, reverse
 from django.core.exceptions import PermissionDenied
+from django.utils.html import format_html
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.forms import AdminPasswordChangeForm
 
@@ -28,10 +31,12 @@ from .models import (
     Referral,
     Region,
     Transaction,
+    TransactionKind,
     User,
     Wilaya,
 )
 from .services import assign_order, change_status, notify
+from .tasks import fanout_broadcast
 
 
 @admin.register(User)
@@ -41,9 +46,11 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
     change_password_form = AdminPasswordChangeForm
     list_display = (
         "full_name",
+        "shop_name",
         "phone",
         "credit",
         "owed",
+        "reset_credit",
         "is_approved",
         "stock_worth",
         "accepts_referrals",
@@ -56,8 +63,82 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
     @admin.display(description="Full name", ordering="first_name")
     def full_name(self, obj):
         return obj.get_full_name() or obj.username
+
+    @admin.display(description="Reset credit")
+    def reset_credit(self, obj):
+        """A per-row button that clears what the customer owes."""
+        if Decimal(obj.owed) <= 0:
+            return "—"
+        return format_html(
+            '<a class="inline-flex items-center rounded-default border border-base-300 px-2 py-1 '
+            'text-xs font-medium hover:bg-base-100 dark:border-base-700 dark:hover:bg-base-800" '
+            'href="{}">Reset</a>',
+            reverse("admin:accounts_user_reset", args=[obj.pk]),
+        )
+
+    def get_urls(self):
+        urls = super().get_urls()
+        custom = [
+            path(
+                "<path:object_id>/reset-credit/",
+                self.admin_site.admin_view(self.reset_credit_view),
+                name="accounts_user_reset",
+            )
+        ]
+        return custom + urls
+
+    def reset_credit_view(self, request, object_id):
+        """Confirm and apply the admin payment that zeroes a user's owed credit."""
+        if not self.has_change_permission(request):
+            raise PermissionDenied
+        account = get_object_or_404(User, pk=object_id)
+
+        if request.method == "POST":
+            with transaction.atomic():
+                locked = User.objects.select_for_update().get(pk=account.pk)
+                amount = Decimal(locked.owed)
+                if amount > 0:
+                    Transaction.objects.create(
+                        user=locked,
+                        kind=TransactionKind.CREDIT,
+                        amount=amount,
+                        method="Paid by admin",
+                        note=f"Admin cleared the credit owed by {locked.username}",
+                        created_by=request.user,
+                    )
+                    # The transaction tops the balance up; clear the debt after
+                    # it has been recorded so the two movements stay together.
+                    User.objects.filter(pk=locked.pk).update(owed=Decimal("0.00"))
+                    messages.success(
+                        request,
+                        f"Reset {locked} credit: {amount:.2f} DA paid by admin.",
+                    )
+                else:
+                    messages.info(request, "This account has no credit to reset.")
+            return HttpResponseRedirect(reverse("admin:accounts_user_changelist"))
+
+        return TemplateResponse(
+            request,
+            "admin/accounts/user/reset_credit.html",
+            {
+                **self.admin_site.each_context(request),
+                "opts": self.model._meta,
+                "title": f"Reset credit — {account}",
+                "original": account,
+                "amount": Decimal(account.owed),
+                "cancel_url": reverse("admin:accounts_user_changelist"),
+            },
+        )
+
     list_filter = ("is_approved", "is_sub_admin", "is_staff", "is_superuser", "is_active")
-    search_fields = ("username", "email", "phone", "first_name", "last_name")
+    search_fields = (
+        "username",
+        "email",
+        "phone",
+        "first_name",
+        "last_name",
+        "shop_name",
+    )
     autocomplete_fields = ("wilaya", "daira")
     readonly_fields = (
         "total_revenue",
@@ -80,6 +161,7 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
                     "last_name",
                     "email",
                     "phone",
+                    "shop_name",
                     "wilaya",
                     "daira",
                     "is_approved",
@@ -189,11 +271,46 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
 
 @admin.register(Notification)
 class NotificationAdmin(ModelAdmin):
-    list_display = ("id", "recipient", "kind", "title", "order", "is_read", "created_at")
-    list_filter = ("kind", "is_read")
-    search_fields = ("title", "body", "recipient__email")
+    list_display = (
+        "id",
+        "recipient",
+        "kind",
+        "title",
+        "title_fr",
+        "title_ar",
+        "order",
+        "is_read",
+        "broadcast_sent",
+        "created_at",
+    )
+    list_filter = ("kind", "is_read", "broadcast_sent")
+    search_fields = (
+        "title",
+        "body",
+        "title_fr",
+        "body_fr",
+        "title_ar",
+        "body_ar",
+        "recipient__email",
+    )
     autocomplete_fields = ("recipient", "order")
-    readonly_fields = ("created_at",)
+    readonly_fields = ("created_at", "broadcast_sent")
+    fieldsets = (
+        (None, {"fields": ("kind", "recipient", "order")}),
+        ("English", {"fields": ("title", "body")}),
+        ("French", {"fields": ("title_fr", "body_fr")}),
+        ("Arabic", {"fields": ("title_ar", "body_ar")}),
+        ("Status", {"fields": ("is_read", "broadcast_sent", "created_at")}),
+    )
+
+    def save_model(self, request, obj, form, change):
+        if obj.kind == NotificationKind.BROADCAST:
+            obj.recipient = None
+        super().save_model(request, obj, form, change)
+        if obj.kind == NotificationKind.BROADCAST and not obj.broadcast_sent:
+            # The task reads the row back, so queue it only after it is committed.
+            transaction.on_commit(lambda: fanout_broadcast.enqueue(obj.pk))
+            messages.info(request, "Broadcast queued for every user.")
 
 
 @admin.register(Order)
@@ -209,7 +326,7 @@ class OrderAdmin(ModelAdmin):
         "sold_price",
         "status",
         "assigned_to",
-        "code_masked",
+        "code_with_toggle",
         "created_at",
     )
     list_filter = ("status", "assigned_to", "created_at")
@@ -366,6 +483,27 @@ class OrderAdmin(ModelAdmin):
             super()
             .get_queryset(request)
             .select_related("user", "product", "package", "group")
+        )
+
+    @admin.display(description="Code")
+    def code_with_toggle(self, obj):
+        if not obj.code:
+            return "—"
+        code = obj.code
+        masked = code if len(code) <= 12 else f"{code[:4]}…{code[-4:]}"
+        return format_html(
+            '<span class="order-code-wrap" data-code="{}">'
+            '<code class="order-code-mask">{}</code>'
+            '<code class="order-code-full hidden">{}</code>'
+            '<button type="button" class="order-code-toggle" title="Show or hide code" aria-label="Show or hide code">'
+            '<span class="material-symbols-outlined md-18">visibility</span></button>'
+            '<button type="button" class="copy-btn button" data-copy-code="{}" title="Copy" aria-label="Copy" style="cursor:pointer;line-height:0;padding:4px 8px">'
+            '<span class="material-symbols-outlined md-18">content_copy</span></button>'
+            "</span>",
+            code,
+            masked,
+            code,
+            code,
         )
 
     @admin.display(description="Code")
@@ -671,9 +809,10 @@ class CreditAdmin(ModelAdmin):
             {
                 "fields": ("user", "kind", "amount", "note"),
                 "description": (
-                    "A top-up adds this amount to the customer's balance when "
-                    "you save it. A free-spend row only records what they "
-                    "owe and leaves the balance alone."
+                    "Top-up and Increase add to the balance; Decrease takes it "
+                    "away (never below zero). Free spend increases what the "
+                    "customer owes and leaves the balance alone. Referral is "
+                    "a record only."
                 ),
             },
         ),

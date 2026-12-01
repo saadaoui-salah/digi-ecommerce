@@ -1,11 +1,70 @@
 {% extends "admin/change_list.html" %}
 {% load i18n %}
 
-{% block object-tools-items %}
-  <li>
-    <a href="{% url 'admin:accounts_order_processing' %}" class="viewlink">
-      {% trans "On-demand processing" %}
-    </a>
-  </li>
+{% block extrahead %}
   {{ block.super }}
+  <style>
+    .order-code-wrap {
+      align-items: center;
+      display: inline-flex;
+      gap: 4px;
+    }
+    .order-code-wrap code {
+      background: var(--color-base-100, transparent);
+      border-radius: 6px;
+      font-family: monospace;
+      padding: 2px 6px;
+    }
+    .order-code-wrap .hidden { display: none; }
+    .order-code-toggle,
+    .order-code-wrap .copy-btn {
+      background: transparent;
+      border: 0;
+      color: var(--color-base-500, inherit);
+      cursor: pointer;
+      line-height: 0;
+      padding: 4px;
+    }
+    .order-code-toggle:hover,
+    .order-code-wrap .copy-btn:hover { color: var(--color-primary-600, inherit); }
+  </style>
+  <script>
+    (function () {
+      "use strict";
+
+      document.addEventListener("click", function (event) {
+        var toggle = event.target.closest(".order-code-toggle");
+        if (!toggle) return;
+        event.preventDefault();
+        event.stopPropagation();
+
+        var wrap = toggle.closest(".order-code-wrap");
+        if (!wrap) return;
+        var mask = wrap.querySelector(".order-code-mask");
+        var full = wrap.querySelector(".order-code-full");
+        var showing = full.classList.contains("hidden") === false;
+        mask.classList.toggle("hidden", !showing);
+        full.classList.toggle("hidden", showing);
+        toggle.querySelector("span").textContent = showing ? "visibility" : "visibility_off";
+      });
+
+      document.addEventListener("click", function (event) {
+        var button = event.target.closest(".order-code-wrap [data-copy-code]");
+        if (!button) return;
+        event.preventDefault();
+        event.stopPropagation();
+        var value = button.getAttribute("data-copy-code") || "";
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(value).then(function () {
+            button.setAttribute("data-copied", "true");
+            button.querySelector("span").textContent = "check";
+            setTimeout(function () {
+              button.removeAttribute("data-copied");
+              button.querySelector("span").textContent = "content_copy";
+            }, 1500);
+          });
+        }
+      });
+    })();
+  </script>
 {% endblock %}

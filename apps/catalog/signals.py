@@ -1,8 +1,8 @@
 """Reactions to the catalog rows.
 
-The stock of an instant package is the number of codes it still holds. The
-signals keep it in step with the codes: a new code adds one, a code that is
-sold or deleted takes one away.
+The stock of a package that holds codes is the number of codes it still has.
+The signals keep it in step with the codes: a new code adds one, a code that
+is sold or deleted takes one away. This applies to demand packages too.
 
 They also keep the figures of the unsold stock on the staff accounts: how
 many codes are waiting to be sold and what they are worth. Those are figures
@@ -14,7 +14,7 @@ reads them from there.
 from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
 
-from .models import ItemType, PackageCode
+from .models import PackageCode
 from .services import code_joined_stock, code_left_stock
 
 
@@ -75,12 +75,10 @@ def remember_code_before_save(sender, instance, **kwargs):
 def track_code_stock(sender, instance, created, **kwargs):
     """Keep the stock of the package and the figures of the unsold stock.
 
-    A new code joins the stock, a code that is sold leaves it. Only instant
-    packages hold codes, so the demand ones are left alone.
+    A new code joins the stock, a code that is sold leaves it. Demand packages
+    can hold codes as well, so their stock moves too.
     """
     package = instance.package
-    if package.type != ItemType.IMMEDIATE:
-        return
 
     if created:
         code_joined_stock(package)
@@ -99,8 +97,6 @@ def forget_code_stock(sender, instance, **kwargs):
     unused one still counts.
     """
     package = instance.package
-    if package.type != ItemType.IMMEDIATE:
-        return
 
     if not instance.is_used:
         code_left_stock(package)

@@ -3,6 +3,7 @@ export type User = {
   username: string;
   email: string;
   phone: string;
+  shop_name: string;
   first_name: string;
   last_name: string;
   credit: string;
@@ -152,6 +153,10 @@ export type Notification = {
   kind: string;
   title: string;
   body: string;
+  title_fr: string;
+  body_fr: string;
+  title_ar: string;
+  body_ar: string;
   is_read: boolean;
   order_id: number | null;
   created_at: string;

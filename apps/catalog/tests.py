@@ -481,16 +481,16 @@ class StockTests(TestCase):
         self.staff.refresh_from_db()
         self.assertEqual(self.staff.stock_quantity, 1)
 
-    def test_a_demand_package_keeps_its_own_stock(self):
+    def test_codes_of_a_demand_package_join_its_stock(self):
         PackageCode.objects.create(
             package=self.demand_package, code="a@example.com|pass"
         )
 
         self.demand_package.refresh_from_db()
-        self.assertEqual(self.demand_package.stock, 3)
+        self.assertEqual(self.demand_package.stock, 4)
 
         self.staff.refresh_from_db()
-        self.assertEqual(self.staff.stock_worth, Decimal("0.00"))
+        self.assertEqual(self.staff.stock_worth, Decimal("500.00"))
 
     def test_a_customer_never_carries_the_worth_of_the_shop(self):
         PackageCode.objects.create(package=self.package, code="a@example.com|pass")

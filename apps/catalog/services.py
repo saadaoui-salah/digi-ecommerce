@@ -46,19 +46,18 @@ def move_stock_quantity(delta: int):
 
 def code_left_stock(package):
     """A code was sold or deleted: take it out of the stock figures."""
-    if package.type != ItemType.IMMEDIATE:
-        return
-
     move_stock(package, -1)
     move_stock_worth(package, -1)
     move_stock_quantity(-1)
 
 
 def code_joined_stock(package):
-    """A new code was added: put it in the stock figures."""
-    if package.type != ItemType.IMMEDIATE:
-        return
+    """A new code was added: put it in the stock figures.
 
+    Both instant and demand packages can hold codes, so both count their
+    unused codes as stock. Demand codes are never claimed by checkout, they
+    stay until a staff member uses or removes them.
+    """
     move_stock(package, 1)
     move_stock_worth(package, 1)
     move_stock_quantity(1)

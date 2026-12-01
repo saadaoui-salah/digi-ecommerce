@@ -380,6 +380,73 @@ html:has(#theme-dark:checked) {
   animation: toast-in 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Notification popups cross the viewport: in from the right, out to the left.
+   RTL mirrors the whole trip. Duration is set inline by the provider so it
+   always matches the timers that swap the enter/exit phases. */
+@keyframes notification-popup-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(110vw);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes notification-popup-out-left {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-110vw);
+  }
+}
+
+@keyframes notification-popup-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-110vw);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes notification-popup-out-right {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(110vw);
+  }
+}
+
+.notification-popup-enter {
+  animation-name: notification-popup-in-right;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-fill-mode: both;
+}
+
+.notification-popup-exit {
+  animation-name: notification-popup-out-left;
+  animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0);
+  animation-fill-mode: forwards;
+}
+
+.notification-popup-rtl.notification-popup-enter {
+  animation-name: notification-popup-in-left;
+}
+
+.notification-popup-rtl.notification-popup-exit {
+  animation-name: notification-popup-out-right;
+}
+
 /* Hero typewriter — pure CSS, one caret for both lines, looping forever.
    The keyframes for the two lines and the caret's horizontal travel are
    generated from the measured width of each character, so every step lands on
@@ -802,6 +869,8 @@ html[lang="ar"] .hero-caret {
   .notification-menu,
   .animate-success-pop,
   .animate-toast-in,
+  .notification-popup-enter,
+  .notification-popup-exit,
   main section:not(:first-child),
   footer,
   .scroll-card-left,

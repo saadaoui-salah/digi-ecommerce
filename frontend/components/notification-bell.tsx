@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Bell, CheckCheck } from "lucide-react";
 
+import { useNotificationPopup } from "@/components/notification-popup";
 import { useToast } from "@/components/toast";
 import { useSession } from "@/components/use-session";
 import { api, type Notification, type Paginated } from "@/lib/api";
 import { formatDate } from "@/lib/datetime";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, type Locale } from "@/lib/i18n";
 
 const POLL_MS = 20000;
 
@@ -25,6 +26,16 @@ const statusLabels: Record<string, string> = {
   Cancelled: "orders.statusCancelled",
 };
 
+/** Approval and order updates get the animated popup; everything else keeps
+ *  the small toast. */
+const POPUP_KINDS = new Set([
+  "account_approved",
+  "order_placed",
+  "order_assigned",
+  "status_changed",
+  "order_delivered",
+]);
+
 const statusTitles: Record<string, string> = {
   "Your order is waiting for an admin": "notify.statusPending",
   "Your order is in progress": "notify.statusProgress",
@@ -34,10 +45,36 @@ const statusTitles: Record<string, string> = {
   "Your order was cancelled": "notify.statusCancelled",
 };
 
+/** Staff-written notifications carry all three languages; automatic ones are
+ *  English and get translated from their title below. */
+function localizedText(item: Notification, locale: Locale) {
+  const staffWritten =
+    item.kind === "broadcast" ||
+    Boolean(
+      item.title_fr || item.title_ar || item.body_fr || item.body_ar,
+    );
+  if (!staffWritten) return { title: item.title, body: item.body || "" };
+
+  const pair =
+    locale === "fr"
+      ? { title: item.title_fr, body: item.body_fr }
+      : locale === "ar"
+        ? { title: item.title_ar, body: item.body_ar }
+        : { title: "", body: "" };
+  return {
+    title: pair.title?.trim() ? pair.title : item.title,
+    body: pair.body?.trim() ? pair.body : item.body || "",
+  };
+}
+
 /** Auto notifications are written in English; show them in the UI language. */
-function notificationText(item: Notification, tr: Translate) {
-  const body = item.body || "";
+function notificationText(item: Notification, tr: Translate, locale: Locale) {
+  const { title, body } = localizedText(item, locale);
   let match: RegExpMatchArray | null;
+
+  if (item.kind === "broadcast" || item.title_fr || item.title_ar) {
+    return { title, body };
+  }
 
   if (item.kind === "credit_topup") {
     match = body.match(/^([\d.,]+)\s*DA was added.*new balance is ([\d.,]+)\s*DA/);
@@ -49,7 +86,7 @@ function notificationText(item: Notification, tr: Translate) {
       }),
     };
   }
-  if (item.title === "We received your order") {
+  if (title === "We received your order") {
     const product = body.replace(
       /^An admin will start working on (.*) shortly\.$/,
       "$1",
@@ -59,11 +96,11 @@ function notificationText(item: Notification, tr: Translate) {
       body: tr("notify.receivedBody", { product }),
     };
   }
-  if (item.title.startsWith("New on-demand order #")) {
+  if (title.startsWith("New on-demand order #")) {
     match = body.match(/^(.*) ordered (.*) \((.*)\)\.$/);
     return {
       title: tr("notify.newOrderTitle", {
-        id: item.title.split("#")[1] ?? "",
+        id: title.split("#")[1] ?? "",
       }),
       body: tr("notify.newOrderBody", {
         user: match?.[1] ?? "",
@@ -72,7 +109,7 @@ function notificationText(item: Notification, tr: Translate) {
       }),
     };
   }
-  if (item.title === "Your order is ready") {
+  if (title === "Your order is ready") {
     const product = body.split(" — ")[0];
     const code = body.split("your code: ")[1] ?? "";
     return {
@@ -80,7 +117,7 @@ function notificationText(item: Notification, tr: Translate) {
       body: tr("notify.readyBody", { product, code }),
     };
   }
-  if (item.title === "An admin is working on your order") {
+  if (title === "An admin is working on your order") {
     match = body.match(/^(.*) took over order #(\d+)\.$/);
     return {
       title: tr("notify.assignedTitle"),
@@ -90,18 +127,18 @@ function notificationText(item: Notification, tr: Translate) {
       }),
     };
   }
-  if (item.title === "Your account has been approved") {
+  if (title === "Your account has been approved") {
     return {
       title: tr("notify.approvedTitle"),
       body: tr("notify.approvedBody"),
     };
   }
-  if (statusTitles[item.title]) {
+  if (statusTitles[title]) {
     match = body.match(/^Order #(\d+) moved from (.*) to (.*)\.$/);
     const label = (value: string) =>
       statusLabels[value] ? tr(statusLabels[value]) : value;
     return {
-      title: tr(statusTitles[item.title]),
+      title: tr(statusTitles[title]),
       body: tr("notify.statusBody", {
         id: match?.[1] ?? "",
         previous: label(match?.[2] ?? ""),
@@ -109,7 +146,7 @@ function notificationText(item: Notification, tr: Translate) {
       }),
     };
   }
-  return { title: item.title, body };
+  return { title, body };
 }
 
 /**
@@ -124,6 +161,7 @@ export function NotificationBell() {
   const tr = t as Translate;
   const { user } = useSession();
   const { notify } = useToast();
+  const { showPopup } = useNotificationPopup();
   const [items, setItems] = useState<Notification[]>([]);
   const [unread, setUnread] = useState(0);
   const seen = useRef<Set<number>>(new Set());
@@ -138,8 +176,21 @@ export function NotificationBell() {
 
       if (!firstLoad.current) {
         const fresh = results.filter((item) => !seen.current.has(item.id));
-        if (fresh.length > 0) {
-          notify(notificationText(fresh[0], tr).title, "info");
+        // The API returns newest first; replay a burst oldest-first so the
+        // popups tell the story in order instead of backwards.
+        let toastShown = false;
+        for (const item of fresh.slice().reverse()) {
+          const text = notificationText(item, tr, locale);
+          if (POPUP_KINDS.has(item.kind)) {
+            showPopup({
+              title: text.title,
+              body: text.body,
+              tone: item.kind === "account_approved" ? "approved" : "order",
+            });
+          } else if (!toastShown) {
+            notify(text.title, "info");
+            toastShown = true;
+          }
         }
       }
       firstLoad.current = false;
@@ -150,7 +201,7 @@ export function NotificationBell() {
     } catch {
       // Notifications are optional — keep the page working without them.
     }
-  }, [notify, tr]);
+  }, [locale, notify, showPopup, tr]);
 
   useEffect(() => {
     if (!user) return;
@@ -246,7 +297,7 @@ export function NotificationBell() {
             </p>
           ) : (
             items.map((item) => {
-              const text = notificationText(item, tr);
+              const text = notificationText(item, tr, locale);
               return (
               <div
                 key={item.id}
