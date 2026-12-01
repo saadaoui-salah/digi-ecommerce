@@ -32,6 +32,7 @@ class NotificationKind(models.TextChoices):
     ACCOUNT_APPROVED = "account_approved", "Account approved"
     CREDIT_TOPUP = "credit_topup", "Credit top-up"
     REFERRAL = "referral", "Referral"
+    BROADCAST = "broadcast", "Notify all users"
 
 
 class Region(models.Model):
@@ -194,6 +195,11 @@ class User(AbstractUser):
         ),
     )
     phone = models.CharField(max_length=20, blank=True)
+    shop_name = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="The name of the customer's shop, collected at signup.",
+    )
     is_sub_admin = models.BooleanField(
         default=False, help_text="Staff member who handles on-demand orders."
     )
@@ -418,6 +424,8 @@ class CreditKind(models.TextChoices):
     DEBT = "debt", "Free spend"
     TOPUP = "topup", "Admin top-up"
     REFERRAL = "referral", "Referral"
+    INCREASE = "increase", "Increase balance"
+    DECREASE = "decrease", "Decrease balance"
 
 
 class Credit(models.Model):
@@ -427,9 +435,14 @@ class Credit(models.Model):
 
     * ``debt`` — a free-spend customer bought with an empty balance. The
       balance itself never goes negative; the shortfall is recorded here.
-    * ``topup`` — staff granted credit. A signal adds the amount to the
-      customer's balance, and only when the row is created (order-side rows
-      are always ``debt``, so the signal never fires for them).
+    * ``topup`` / ``increase`` — staff granted credit. A signal adds the amount
+      to the customer's balance.
+    * ``decrease`` — staff took credit away; the signal subtracts it, but the
+      balance never drops below zero.
+    * ``referral`` — a referral earning kept for the record.
+
+    Balance changes happen only when the row is created; editing an existing
+    row never moves the balance a second time.
     """
 
     user = models.ForeignKey(
@@ -797,10 +810,25 @@ class Order(models.Model):
 
 
 class Notification(models.Model):
-    """A message for a user: order updates for customers, new work for admins."""
+    """A message for a user: order updates, staff work and admin broadcasts.
+
+    Automatic notifications fill only the English pair (``title``/``body``)
+    and are translated by the front-end. Staff-written ones fill any of the
+    three language pairs; the front-end picks the pair matching the visitor's
+    language and falls back to English. A broadcast is saved once with no
+    recipient — a background task then copies it to every user.
+    """
 
     recipient = models.ForeignKey(
-        User, on_delete=models.CASCADE, related_name="notifications"
+        User,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+        null=True,
+        blank=True,
+        help_text=(
+            "Leave empty for 'Notify all users': the message is delivered to "
+            "every account in the background."
+        ),
     )
     order = models.ForeignKey(
         Order,
@@ -812,9 +840,21 @@ class Notification(models.Model):
     kind = models.CharField(
         max_length=30, choices=NotificationKind.choices, default=NotificationKind.STATUS_CHANGED
     )
-    title = models.CharField(max_length=200)
-    body = models.TextField(blank=True)
+    title = models.CharField(max_length=200, verbose_name="title (English)")
+    body = models.TextField(blank=True, verbose_name="body (English)")
+    title_fr = models.CharField(
+        max_length=200, blank=True, verbose_name="title (French)"
+    )
+    body_fr = models.TextField(blank=True, verbose_name="body (French)")
+    title_ar = models.CharField(
+        max_length=200, blank=True, verbose_name="title (Arabic)"
+    )
+    body_ar = models.TextField(blank=True, verbose_name="body (Arabic)")
     is_read = models.BooleanField(default=False)
+    broadcast_sent = models.BooleanField(
+        default=False,
+        help_text="Set once the broadcast has been copied to every account.",
+    )
     created_at = models.DateTimeField(default=algeria_now)
 
     class Meta:

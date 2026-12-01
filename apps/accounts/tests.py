@@ -775,8 +775,9 @@ class OrderApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.user.refresh_from_db()
-        # The balance never reads negative — the shortfall lives on Credit.
+        # The balance never moves — the whole price lives on Credit.
         self.assertEqual(self.user.credit, Decimal("0.00"))
+        self.assertEqual(self.user.owed, Decimal("25.00"))
         self.assertFalse(
             Transaction.objects.filter(user=self.user, kind=TransactionKind.ORDER).exists()
         )
@@ -784,8 +785,8 @@ class OrderApiTests(APITestCase):
         self.assertEqual(debt.amount, Decimal("25.00"))
         self.assertEqual(debt.order_id, response.data["id"])
 
-    def test_a_free_spend_user_pays_the_balance_they_have(self):
-        """Only the shortfall is credited; the rest is charged as usual."""
+    def test_a_free_spend_user_keeps_the_balance_and_owes_the_full_price(self):
+        """A free-spend purchase leaves the balance alone; all of it is owed."""
         self.user.credit = Decimal("10.00")
         self.user.free_spend = True
         self.user.save(update_fields=["credit", "free_spend"])
@@ -801,11 +802,13 @@ class OrderApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         self.user.refresh_from_db()
-        self.assertEqual(self.user.credit, Decimal("0.00"))
-        charge = Transaction.objects.get(user=self.user, kind=TransactionKind.ORDER)
-        self.assertEqual(charge.amount, Decimal("10.00"))
+        self.assertEqual(self.user.credit, Decimal("10.00"))
+        self.assertEqual(self.user.owed, Decimal("25.00"))
+        self.assertFalse(
+            Transaction.objects.filter(user=self.user, kind=TransactionKind.ORDER).exists()
+        )
         debt = Credit.objects.get(user=self.user, kind=CreditKind.DEBT)
-        self.assertEqual(debt.amount, Decimal("15.00"))
+        self.assertEqual(debt.amount, Decimal("25.00"))
 
     def test_an_unflagged_user_still_bottoms_out_at_zero(self):
         """Without the flag a purchase can never push the balance below zero."""
@@ -1995,3 +1998,127 @@ class AdminUiTests(APITestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "window.location.assign(link.href)")
+
+
+class NotificationAdminTests(APITestCase):
+    """Staff-written notifications, their languages and broadcasts."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser(
+            username="root", email="root@example.com", password="strong-password-123"
+        )
+        self.customer = User.objects.create_user(
+            username="alice",
+            email="alice@example.com",
+            password="strong-password-123",
+            is_approved=True,
+        )
+
+    def test_broadcast_task_copies_a_notification_to_every_user(self):
+        from apps.accounts.tasks import fanout_broadcast
+
+        source = Notification.objects.create(
+            kind=NotificationKind.BROADCAST,
+            title="Hello",
+            body="English body",
+            title_fr="Bonjour",
+            body_fr="Corps français",
+            title_ar="مرحبا",
+            body_ar="نص عربي",
+        )
+
+        delivered = fanout_broadcast.enqueue(source.pk).return_value
+
+        self.assertEqual(delivered, 2)
+        source.refresh_from_db()
+        self.assertTrue(source.broadcast_sent)
+        copy = Notification.objects.get(recipient=self.customer)
+        self.assertEqual(copy.title_fr, "Bonjour")
+        self.assertEqual(copy.body_ar, "نص عربي")
+        # Running it again must not duplicate the messages.
+        self.assertEqual(fanout_broadcast.enqueue(source.pk).return_value, 0)
+
+    def test_notification_api_exposes_all_three_languages(self):
+        Notification.objects.create(
+            recipient=self.customer,
+            kind=NotificationKind.BROADCAST,
+            title="Hello",
+            body="English body",
+            title_fr="Bonjour",
+            body_fr="Corps français",
+        )
+        self.client.force_authenticate(self.customer)
+
+        response = self.client.get("/api/auth/notifications/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["results"][0]["title_fr"], "Bonjour")
+        self.assertEqual(response.data["results"][0]["body_fr"], "Corps français")
+
+    def test_reset_button_creates_a_credit_and_clears_owed(self):
+        from django.urls import reverse
+
+        self.customer.owed = Decimal("40.00")
+        self.customer.save(update_fields=["owed"])
+        self.client.force_login(self.admin)
+
+        url = reverse("admin:accounts_user_reset", args=[self.customer.pk])
+        self.assertContains(self.client.get(url), "Reset 40.00 DA")
+        response = self.client.post(url)
+
+        self.assertEqual(response.status_code, 302)
+        tx = Transaction.objects.get(user=self.customer, kind=TransactionKind.CREDIT)
+        self.assertEqual(tx.amount, Decimal("40.00"))
+        self.assertEqual(tx.method, "Paid by admin")
+        self.assertEqual(tx.created_by, self.admin)
+        self.customer.refresh_from_db()
+        self.assertEqual(self.customer.owed, Decimal("0.00"))
+        self.assertEqual(self.customer.credit, Decimal("40.00"))
+
+
+class CreditKindTests(APITestCase):
+    """The fixed credit kinds move the balance in their own direction."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="alice",
+            email="alice@example.com",
+            password="strong-password-123",
+            credit="100.00",
+        )
+
+    def test_increase_and_decrease_move_the_balance(self):
+        Credit.objects.create(
+            user=self.user, kind=CreditKind.INCREASE, amount=Decimal("20.00")
+        )
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.credit, Decimal("120.00"))
+
+        Credit.objects.create(
+            user=self.user, kind=CreditKind.DECREASE, amount=Decimal("15.00")
+        )
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.credit, Decimal("105.00"))
+
+    def test_decrease_never_pushes_the_balance_below_zero(self):
+        Credit.objects.create(
+            user=self.user, kind=CreditKind.DECREASE, amount=Decimal("500.00")
+        )
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.credit, Decimal("0.00"))
+
+    def test_signup_saves_the_shop_name(self):
+        response = self.client.post(
+            "/api/auth/register/",
+            {
+                "email": "shop@example.com",
+                "phone": "+15551239999",
+                "first_name": "Shop",
+                "last_name": "Owner",
+                "shop_name": "My Store",
+                "password": "strong-password-123",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(User.objects.get(username="shop").shop_name, "My Store")

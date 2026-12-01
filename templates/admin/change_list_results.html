@@ -12,7 +12,8 @@
     // using an action, copying a code, expanding a section or dragging to sort.
     var interactive =
       "a, button, input, select, textarea, label, [data-copy-code], " +
-      "[x-on\\:click], [x-sort\\:handle], .copy-btn, .action-checkbox";
+      "[x-on\\:click], [x-sort\\:handle], .copy-btn, .order-code-toggle, " +
+      ".order-code-wrap, .action-checkbox";
 
     document.addEventListener("click", function (event) {
       if (event.button !== 0) return;

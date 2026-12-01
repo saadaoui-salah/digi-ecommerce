@@ -133,6 +133,7 @@ export default function AuthPage() {
   const [signup, setSignup] = useState({
     first_name: "",
     last_name: "",
+    shop_name: "",
     email: "",
     phone: "",
     password: "",
@@ -231,6 +232,7 @@ export default function AuthPage() {
 
     const firstName = signup.first_name.trim();
     const lastName = signup.last_name.trim();
+    const shopName = signup.shop_name.trim();
     const email = signup.email.trim();
     const phone = normalizePhone(signup.phone);
 
@@ -277,6 +279,7 @@ export default function AuthPage() {
         body: JSON.stringify({
           first_name: firstName,
           last_name: lastName,
+          shop_name: shopName,
           email,
           phone,
           password: signup.password,
@@ -529,6 +532,18 @@ export default function AuthPage() {
                     }
                   />
                 </div>
+
+                <Field
+                  id="shop-name"
+                  name="shop_name"
+                  label={t("auth.shopName")}
+                  autoComplete="organization"
+                  placeholder={t("auth.shopNamePlaceholder")}
+                  value={signup.shop_name}
+                  onChange={(event) =>
+                    setSignup({ ...signup, shop_name: event.target.value })
+                  }
+                />
 
                 <Field
                   id="signup-email"

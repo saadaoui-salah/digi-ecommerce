@@ -156,20 +156,22 @@ def notify_admins(kind, title, body="", order=None, exclude=None):
 
 @db_transaction.atomic
 def charge(user, order, price):
-    """Take the payment for an order, under a lock on the customer row.
+    """Pay for an order and record the whole price as credit owed.
 
     The row lock is what keeps two simultaneous orders from both spending the
     same balance: the second one waits here until the first commits.
 
-    A customer with free spend pays whatever is left on the balance and owes
-    the remainder as a `Credit` row — so the balance itself never drops below
-    zero. Everyone else must have the full price available.
+    Every purchase creates a `Credit` (debt) row and adds the full price to the
+    customer's owed balance. A customer without free spend also has their
+    spendable balance debited and must have the full price available; a free
+    spend customer keeps their balance and only owes the money.
     """
     price = Decimal(price)
     account = User.objects.select_for_update().get(pk=user.pk)
-    balance = Decimal(account.credit)
 
-    if balance >= price:
+    if not account.free_spend:
+        if Decimal(account.credit) < price:
+            raise InsufficientCredit("Not enough credit for this purchase.")
         Transaction.objects.create(
             user=account,
             kind=TransactionKind.ORDER,
@@ -178,31 +180,16 @@ def charge(user, order, price):
             note=f"Order {order.pk}",
             order=order,
         )
-    elif account.free_spend:
-        # Pay down what is there first, then record the shortfall.
-        if balance > 0:
-            Transaction.objects.create(
-                user=account,
-                kind=TransactionKind.ORDER,
-                amount=balance,
-                method="Purchase",
-                note=f"Order {order.pk}",
-                order=order,
-            )
-        shortfall = price - balance
-        Credit.objects.create(
-            user=account,
-            kind=CreditKind.DEBT,
-            amount=shortfall,
-            order=order,
-            note=f"Order {order.pk}",
-        )
-        # The balance never goes negative; free-spend purchases accumulate on
-        # the user's own "owed" field instead.
-        account.owed += shortfall
-        account.save(update_fields=["owed"])
-    else:
-        raise InsufficientCredit("Not enough credit for this purchase.")
+
+    Credit.objects.create(
+        user=account,
+        kind=CreditKind.DEBT,
+        amount=price,
+        order=order,
+        note=f"Order {order.pk}",
+    )
+    account.owed = Decimal(account.owed) + price
+    account.save(update_fields=["owed"])
 
     account.refresh_from_db()
     user.credit = account.credit

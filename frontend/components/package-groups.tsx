@@ -58,16 +58,17 @@ export function PackagePicker({
                 {money(pkg.price_current ?? pkg.price)}
               </span>
               <span className="flex items-center gap-2">
-                {(pkg.type === "immediate" ? pkg.codes_available : pkg.stock) !==
-                  null && (
+                {pkg.type === "immediate" ? (
+                  pkg.codes_available !== null && (
+                    <span className="text-xs font-medium text-orange-600 dark:text-orange-400">
+                      stock: {pkg.codes_available}
+                    </span>
+                  )
+                ) : (pkg.stock ?? 0) > 0 ? (
                   <span className="text-xs font-medium text-orange-600 dark:text-orange-400">
-                    stock:{" "}
-                    {pkg.type === "immediate"
-                      ? pkg.codes_available
-                      : pkg.stock}
+                    stock: {pkg.stock}
                   </span>
-                )}
-                {pkg.type === "demand" && (
+                ) : (
                   <span className="shrink-0 rounded-md bg-amber-500 px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm ring-1 ring-amber-400/50 ring-inset dark:text-amber-950">
                     {t("product.inDemand")}
                   </span>

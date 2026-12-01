@@ -43,26 +43,38 @@ PENDING_DEMAND_STATUSES = (OrderStatus.PENDING,)
 
 @receiver(post_save, sender=Credit)
 def apply_credit_topup(sender, instance, created, **kwargs):
-    """Add a staff-granted top-up to the customer's balance, once."""
-    if not created or instance.kind != CreditKind.TOPUP:
+    """Move a staff-authored credit row into the customer's balance, once.
+
+    `topup` and `increase` add; `decrease` subtracts but never goes below zero.
+    `debt` records what the customer owes and leaves the balance alone.
+    """
+    if not created:
+        return
+
+    if instance.kind in (CreditKind.TOPUP, CreditKind.INCREASE):
+        delta = Decimal(instance.amount)
+    elif instance.kind == CreditKind.DECREASE:
+        delta = -Decimal(instance.amount)
+    else:
         return
 
     with transaction.atomic():
         account = User.objects.select_for_update().get(pk=instance.user_id)
-        balance = Decimal(account.credit) + Decimal(instance.amount)
+        balance = max(Decimal("0.00"), Decimal(account.credit) + delta)
         account.credit = balance
         account.save(update_fields=["credit"])
 
-        # The customer hears about the credit the moment it is granted.
-        Notification.objects.create(
-            recipient=account,
-            kind=NotificationKind.CREDIT_TOPUP,
-            title="Credit added to your account",
-            body=(
-                f"{Decimal(instance.amount):.2f} DA was added to your balance. "
-                f"Your new balance is {balance:.2f} DA."
-            ),
-        )
+        if delta > 0:
+            # The customer hears about the credit the moment it is granted.
+            Notification.objects.create(
+                recipient=account,
+                kind=NotificationKind.CREDIT_TOPUP,
+                title="Credit added to your account",
+                body=(
+                    f"{Decimal(instance.amount):.2f} DA was added to your balance. "
+                    f"Your new balance is {balance:.2f} DA."
+                ),
+            )
 
 
 @receiver(post_save, sender=Transaction)

@@ -1,0 +1,35 @@
+{% extends "admin/base_site.html" %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a> ›
+  <a href="{% url 'admin:accounts_user_changelist' %}">Users</a> ›
+  Reset credit
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl">
+  <h1 class="mb-4 text-2xl font-semibold">Reset credit — {{ original }}</h1>
+
+  <div class="rounded-default border border-base-200 bg-white p-6 dark:border-base-800 dark:bg-base-900">
+    <p class="text-sm text-base-600 dark:text-base-300">
+      This will create a credit transaction of
+      <strong>{{ amount }} DA</strong> paid by you. The amount is added to
+      {{ original }}'s balance and their owed credit is set to zero.
+    </p>
+
+    <form method="post" class="mt-6 flex items-center gap-3">
+      {% csrf_token %}
+      <button type="submit"
+        class="bg-primary-600 inline-flex items-center rounded-default px-4 py-2 text-sm font-medium text-white hover:bg-primary-700">
+        Reset {{ amount }} DA
+      </button>
+      <a href="{{ cancel_url }}"
+        class="inline-flex items-center rounded-default border border-base-300 px-4 py-2 text-sm font-medium hover:bg-base-100 dark:border-base-700 dark:hover:bg-base-800">
+        Cancel
+      </a>
+    </form>
+  </div>
+</div>
+{% endblock %}
