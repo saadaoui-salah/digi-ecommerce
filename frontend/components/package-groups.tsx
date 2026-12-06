@@ -56,8 +56,19 @@ export function PackagePicker({
               <span className="truncate">{pkg.name}</span>
               <span className="text-xs opacity-70">
                 {money(pkg.price_current ?? pkg.price)}
+                {pkg.price_current !== pkg.price && (
+                  <span className="line-through opacity-60">
+                    {" "}
+                    {money(pkg.price)}
+                  </span>
+                )}
               </span>
-              <span className="flex items-center gap-2">
+              <span className="flex flex-wrap items-center gap-2">
+                {pkg.price_current !== pkg.price && (
+                  <span className="shrink-0 rounded-md bg-amber-500 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow-sm ring-1 ring-amber-400/50 ring-inset dark:text-amber-950">
+                    {t("promotion.badgePrice")}
+                  </span>
+                )}
                 {pkg.type === "immediate" ? (
                   pkg.codes_available !== null && (
                     <span className="text-xs font-medium text-orange-600 dark:text-orange-400">

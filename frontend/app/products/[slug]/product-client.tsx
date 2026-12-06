@@ -314,46 +314,8 @@ export function ProductClient({
                     </p>
                   )}
 
-                  {product.promotion && (
-                    <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-3">
-                      <span className="rounded-md bg-amber-500 px-2 py-1 text-[11px] font-bold text-amber-950">
-                        {product.promotion.percentage
-                          ? t("promotion.badge", {
-                              percent: Number(
-                                product.promotion.percentage,
-                              ).toFixed(0),
-                            })
-                          : t("promotion.badgePrice")}
-                      </span>
-                      {product.price_from && product.price_current && (
-                        <span className="flex items-baseline gap-2">
-                          <span className="text-lg font-semibold text-foreground">
-                            {money(product.price_current)}
-                          </span>
-                          <span className="text-sm text-muted-foreground line-through">
-                            {money(product.price_from)}
-                          </span>
-                          <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
-                            {t("promotion.save", {
-                              amount: money(
-                                (
-                                  Number(product.price_from) -
-                                  Number(product.price_current)
-                                ).toFixed(2),
-                              ),
-                            })}
-                          </span>
-                        </span>
-                      )}
-                      {product.promotion.ends_at && (
-                        <span className="text-xs text-muted-foreground">
-                          {t("promotion.until", {
-                            date: formatDate(product.promotion.ends_at, locale),
-                          })}
-                        </span>
-                      )}
-                    </div>
-                  )}
+                  {/* Promotions are per package, so the promo text lives in
+                      the package cards below. */}
 
                   {(product.video || product.images.length > 0 || product.image) && (
                     <ProductMedia product={product} />

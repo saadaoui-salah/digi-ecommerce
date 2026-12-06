@@ -1,6 +1,7 @@
 import copy
 from decimal import Decimal
 
+from django import forms
 from django.contrib import admin
 from django.contrib import messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
@@ -462,6 +463,17 @@ class OrderAdmin(ModelAdmin):
 
     def get_form(self, request, obj=None, change=False, **kwargs):
         form = super().get_form(request, obj, change=change, **kwargs)
+
+        # The code is typed for on-demand orders; keep it a big textarea.
+        code_field = form.base_fields.get("code")
+        if code_field is not None:
+            code_field.widget = forms.Textarea(attrs={"rows": 4, "cols": 1000})
+
+        # A newly picked-up order defaults to the staff member handling it.
+        assigned = form.base_fields.get("assigned_to")
+        if assigned is not None and obj is not None and obj.assigned_to_id is None:
+            assigned.initial = request.user.pk
+
         status_field = form.base_fields.get("status")
         if status_field is not None:
             if obj is not None and obj.package_id and obj.package.type != ItemType.DEMAND:
@@ -478,6 +490,12 @@ class OrderAdmin(ModelAdmin):
                     )
                 ]
         return form
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        # A filled code means the customer can receive it: mark delivered.
+        if obj.code and obj.code.strip() and obj.status != OrderStatus.DELIVERED:
+            change_status(obj, OrderStatus.DELIVERED, admin=request.user)
 
     def get_queryset(self, request):
         return (

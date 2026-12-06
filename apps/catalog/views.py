@@ -91,18 +91,10 @@ class PackageViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
-        products = (
-            Product.objects.filter(
-                pk__in=self.get_queryset().values("product_id")
-            )
-            .annotate(
-                price_from=Min(
-                    "packages__price", filter=Q(packages__is_active=True)
-                )
-            )
-            .values("id", "category_id", "price_from")
+        package_ids = list(
+            self.get_queryset().values_list("pk", flat=True)
         )
-        context["promotion_for_product"] = current_promotions(list(products))
+        context["promotion_for_package"] = current_promotions(package_ids)
         return context
 
     @action(
@@ -165,13 +157,11 @@ class PromotionViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.AllowAny]
     pagination_class = None
     filter_backends = (DjangoFilterBackend, OrderingFilter)
-    filterset_fields = ("product", "category")
+    filterset_fields = ("package",)
     ordering_fields = ("created_at", "ends_at")
 
     def get_queryset(self):
-        return Promotion.objects.filter(is_active=True).select_related(
-            "product", "category"
-        )
+        return Promotion.objects.filter(is_active=True).select_related("package")
 
 
 class ProductViewSet(SlugLookupMixin, viewsets.ReadOnlyModelViewSet):
@@ -243,17 +233,11 @@ class ProductViewSet(SlugLookupMixin, viewsets.ReadOnlyModelViewSet):
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
-        queryset = self.get_queryset()
-        rows = list(queryset.values("id", "category_id", "price_from"))
-        rows += [
-            {
-                "id": product.id,
-                "category_id": product.category_id,
-                "price_from": product.price_from,
-            }
-            for product in getattr(self, "_related_products", [])
-        ]
-        context["promotion_for_product"] = current_promotions(rows)
+        package_ids = list(
+            Package.objects.filter(product__in=self.get_queryset())
+            .values_list("pk", flat=True)
+        )
+        context["promotion_for_package"] = current_promotions(package_ids)
         return context
 
     def retrieve(self, request, *args, **kwargs):

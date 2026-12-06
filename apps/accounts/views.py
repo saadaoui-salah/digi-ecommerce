@@ -16,7 +16,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.catalog.models import ItemType, PackageCode
-from apps.catalog.promotions import promotion_price
+from apps.catalog.promotions import promotion_price_for_package
 from apps.catalog.services import claim_next_code
 from apps.core.time import now as algeria_now
 
@@ -229,7 +229,7 @@ class OrderListCreateView(generics.ListCreateAPIView):
             with db_transaction.atomic():
                 account = User.objects.select_for_update().get(pk=request.user.pk)
                 quantity = serializer.validated_data.get("quantity", 1)
-                price = promotion_price(product, package.price)
+                price = promotion_price_for_package(package)
                 # A coupon of the customer brings the price down.
                 coupon = coupon_for(account, product)
                 if coupon:
