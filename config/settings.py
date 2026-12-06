@@ -163,6 +163,23 @@ UNFOLD = {
     "SITE_HEADER": "Digi Store",
     "SITE_SUBHEADER": "Digital products",
     "SITE_SYMBOL": "storefront",
+    # Branding: DPS logo pack.
+    "SITE_LOGO": {
+        "light": "/static/dps-logo/dps-logo-horizontal.svg",
+        "dark": "/static/dps-logo/dps-logo-horizontal-on-dark.svg",
+    },
+    "SITE_ICON": {
+        "light": "/static/dps-logo/dps-mark.svg",
+        "dark": "/static/dps-logo/dps-mark-on-dark.svg",
+    },
+    "SITE_FAVICONS": [
+        {
+            "href": "/static/dps-logo/dps-mark.svg",
+            "rel": "icon",
+            "type": "image/svg+xml",
+        },
+        {"href": "/static/dps-logo/dps-profile-picture.png", "rel": "apple-touch-icon"},
+    ],
     "SHOW_HISTORY": True,
     "SHOW_VIEW_ON_SITE": False,
     # Auto-resize every admin textarea (autoResize="true").

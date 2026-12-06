@@ -1,5 +1,8 @@
 import Link from "next/link";
 
+const LIGHT = "/dps-logo/dps-logo-horizontal.svg";
+const DARK = "/dps-logo/dps-logo-horizontal-on-dark.svg";
+
 export function Logo({
   href = "/",
   inverse = false,
@@ -7,21 +10,23 @@ export function Logo({
   href?: string;
   inverse?: boolean;
 }) {
+  // On dark surfaces (or dark mode) use the on-dark variant.
+  const onDarkSrc = DARK;
+  const lightSrc = inverse ? DARK : LIGHT;
   return (
-    <Link href={href} dir="ltr" className="group inline-flex items-center gap-2.5">
-      <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-blue-600 via-sky-500 to-cyan-400 shadow-lg shadow-sky-500/25 transition-transform duration-200 group-hover:scale-105 group-hover:shadow-sky-500/40">
-        <span className="text-sm font-semibold text-white">D</span>
-      </span>
-      <span
-        className={`text-lg font-semibold tracking-tight ${
-          inverse ? "text-white" : "text-foreground"
-        }`}
-      >
-        digi
-        <span className={inverse ? "text-white/80" : "text-sky-600 dark:text-sky-400"}>
-          .
-        </span>
-      </span>
+    <Link href={href} dir="ltr" className="group inline-flex items-center">
+      {/* Light background */}
+      <img
+        src={lightSrc}
+        alt="DPS"
+        className={`h-8 w-auto transition-transform duration-200 group-hover:scale-105 ${inverse ? "" : "dark:hidden"}`}
+      />
+      {/* Dark background / dark mode */}
+      <img
+        src={onDarkSrc}
+        alt="DPS"
+        className={`hidden h-8 w-auto transition-transform duration-200 group-hover:scale-105 ${inverse ? "" : "dark:block"}`}
+      />
     </Link>
   );
 }
