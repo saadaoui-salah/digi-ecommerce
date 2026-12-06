@@ -35,10 +35,50 @@ const oxanium = Oxanium({
   display: "swap",
 });
 
+const SITE_NAME = "Digi";
+const SITE_TITLE = "Digi - Digital products, delivered instantly";
+const SITE_DESCRIPTION =
+  "A curated marketplace for digital products. Buy instantly or request custom work, all from one account.";
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+const OG_IMAGE = "/dps-logo/dps-profile-picture.png";
+
 export const metadata: Metadata = {
-  title: "Digi — Digital products, delivered instantly",
-  description:
-    "A curated marketplace for digital products. Buy instantly or request custom work, all from one account.",
+  metadataBase: new URL(SITE_URL),
+  applicationName: SITE_NAME,
+  title: { default: SITE_TITLE, template: `%s · ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  keywords: ["digital products", "Digi", "instant delivery", "marketplace"],
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: SITE_URL,
+    images: [{ url: OG_IMAGE, width: 1200, height: 1200, alt: SITE_NAME }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [OG_IMAGE],
+  },
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "32x32" },
+    ],
+    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
+    shortcut: "/favicon.ico",
+  },
+  // iOS / Apple home-screen + iMessage rich-link configs.
+  appleWebApp: {
+    capable: true,
+    title: SITE_NAME,
+    statusBarStyle: "default",
+  },
+  formatDetection: { telephone: false },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
