@@ -84,6 +84,8 @@ function measureGlyphWidths(line: HTMLElement, text: string): number[] {
     `font-size:${style.fontSize}`,
     `font-weight:${style.fontWeight}`,
     `letter-spacing:${style.letterSpacing}`,
+    `direction:${style.direction}`,
+    `unicode-bidi:${style.unicodeBidi}`,
   ].join(";");
   line.appendChild(probe);
 

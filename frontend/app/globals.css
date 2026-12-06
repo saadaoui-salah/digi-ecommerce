@@ -544,16 +544,8 @@ html:has(#theme-dark:checked) {
   }
 }
 
-html[lang="ar"] .hero-line {
-  width: auto;
-  white-space: normal;
-  overflow: visible;
-  animation: none;
-}
-
-html[lang="ar"] .hero-caret {
-  display: none;
-}
+/* Arabic uses the same typewriter animation; per-glyph widths are measured
+   in-page, and RTL reveals from the inline start. */
 
 /* Scroll reveal: sections slide in from alternating sides and slide out the
    opposite way. Browsers without view() timelines show everything normally. */
