@@ -14,6 +14,7 @@
       if (ta.getAttribute("data-autoresize-init") === "1") return;
       ta.setAttribute("data-autoresize-init", "1");
       ta.setAttribute("autoResize", "true");
+      ta.setAttribute("rows", "30");
       if (!ta.hasAttribute("data-autoresize-min")) {
         ta.setAttribute("data-autoresize-min", String(ta.offsetHeight || 0));
       }
