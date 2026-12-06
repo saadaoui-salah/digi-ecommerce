@@ -713,8 +713,11 @@ class OrderApiTests(APITestCase):
 
         self.user.refresh_from_db()
         self.assertEqual(self.user.credit, Decimal("75.00"))
-        self.assertTrue(
+        self.assertFalse(
             self.user.transactions.filter(kind=TransactionKind.ORDER).exists()
+        )
+        self.assertTrue(
+            Credit.objects.filter(user=self.user, kind=CreditKind.DEBT).exists()
         )
 
     def test_a_promotion_charges_the_discounted_price(self):
@@ -739,8 +742,11 @@ class OrderApiTests(APITestCase):
 
         self.user.refresh_from_db()
         self.assertEqual(self.user.credit, Decimal("80.00"))
-        transaction = self.user.transactions.get(kind=TransactionKind.ORDER)
-        self.assertEqual(transaction.amount, Decimal("20.00"))
+        self.assertFalse(
+            self.user.transactions.filter(kind=TransactionKind.ORDER).exists()
+        )
+        debt = Credit.objects.get(user=self.user, kind=CreditKind.DEBT)
+        self.assertEqual(debt.amount, Decimal("20.00"))
 
     def test_creating_an_order_without_credit_fails(self):
         self.user.credit = Decimal("0.00")

@@ -11,8 +11,10 @@ import {
   type MessageKey,
 } from "@/lib/i18n";
 
+// :user-invalid only matches after the visitor has left the field, so the red
+// state never flashes while they are still typing.
 const invalidFieldClass =
-  "[&:not(:placeholder-shown):invalid]:border-red-500 [&:not(:placeholder-shown):invalid]:focus-visible:border-red-500 [&:not(:placeholder-shown):invalid]:focus-visible:ring-red-500/20";
+  "[&:user-invalid]:border-red-500 [&:user-invalid]:focus-visible:border-red-500 [&:user-invalid]:focus-visible:ring-red-500/20";
 
 const errorLanguageClass: Record<Locale, string> = {
   en: "[html[lang=en]_&]:inline",
@@ -66,7 +68,7 @@ export function FormField({
       {errorKey && (
         <p
           id={errorId}
-          className="hidden items-start gap-1 text-xs leading-4 text-red-600 group-has-[input:not(:placeholder-shown):invalid]:flex dark:text-red-400"
+          className="hidden items-start gap-1 text-xs leading-4 text-red-600 group-has-[input:user-invalid]:flex dark:text-red-400"
         >
           <AlertCircle className="mt-px size-3 shrink-0" />
           <span>

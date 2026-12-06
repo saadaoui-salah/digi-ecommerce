@@ -420,7 +420,10 @@ export default function AuthPage() {
                   required
                   value={login.email}
                   onChange={(event) =>
-                    setLogin({ ...login, email: event.target.value })
+                    setLogin({
+                      ...login,
+                      email: event.target.value.toLowerCase(),
+                    })
                   }
                 />
 
@@ -560,7 +563,10 @@ export default function AuthPage() {
                   required
                   value={signup.email}
                   onChange={(event) =>
-                    setSignup({ ...signup, email: event.target.value })
+                    setSignup({
+                      ...signup,
+                      email: event.target.value.toLowerCase(),
+                    })
                   }
                 />
 

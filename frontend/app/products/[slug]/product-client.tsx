@@ -47,7 +47,7 @@ export function ProductClient({
 }) {
   const { slug } = use(params);
   const { t, locale } = useI18n();
-  const { user, checkingSession, signOut } = useSession();
+  const { user, checkingSession, signOut, refresh } = useSession();
   const [state, setState] = useState<ProductState | null>(null);
   const [selected, setSelected] = useState<PackageType | null>(null);
   const [selectedGroup, setSelectedGroup] = useState<number | null>(null);
@@ -149,6 +149,10 @@ export function ProductClient({
             }),
           },
         );
+        // The purchase changed the balance: refresh the shared session so the
+        // header, sidebar and credit figures update without a page reload.
+        await refresh();
+
         // Only instant orders claim codes. A demand order is handled by staff,
         // so there is nothing to fetch — and a failed code lookup must never
         // turn a successful order into an error.
@@ -182,7 +186,7 @@ export function ProductClient({
         setBuying(false);
       }
     },
-    [product, selected, quantity, t, notify],
+    [product, selected, quantity, t, notify, refresh],
   );
 
   const handleBuy = useCallback(async () => {

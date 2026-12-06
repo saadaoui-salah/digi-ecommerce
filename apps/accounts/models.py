@@ -11,7 +11,7 @@ from apps.core.time import now as algeria_now
 
 
 class TransactionKind(models.TextChoices):
-    ORDER = "order", "Order purchase"
+    ORDER = "order", "Topup"
     CREDIT = "credit", "Credit purchased"
     REFUND = "refund", "Refund"
     REFERRAL = "referral", "Referral"
@@ -270,6 +270,8 @@ class User(AbstractUser):
         ]
 
     def save(self, *args, **kwargs):
+        if self.email:
+            self.email = self.email.strip().lower()
         if self.is_sub_admin:
             self.is_staff = True
         if not self.referral_code:
