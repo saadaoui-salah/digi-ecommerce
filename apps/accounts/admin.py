@@ -469,7 +469,7 @@ class OrderAdmin(ModelAdmin):
         if code_field is not None:
             code_field.widget = forms.Textarea(
                 attrs={
-                    "rows": 30,
+                    "rows": 25,
                     "cols": 80,
                     "style": (
                         "width:100%;box-sizing:border-box;"
