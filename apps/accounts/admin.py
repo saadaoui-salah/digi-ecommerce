@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
+from django.utils import timezone
 from django.core.exceptions import PermissionDenied
 from django.utils.html import format_html
 from unfold.admin import ModelAdmin, TabularInline
@@ -327,7 +328,7 @@ class OrderAdmin(ModelAdmin):
         "status",
         "assigned_to",
         "code_with_toggle",
-        "created_at",
+        "created_at_with_time",
     )
     list_filter = ("status", "assigned_to", "created_at")
     search_fields = ("user__email", "user__username", "product_name", "package_name")
@@ -484,6 +485,12 @@ class OrderAdmin(ModelAdmin):
             .get_queryset(request)
             .select_related("user", "product", "package", "group")
         )
+
+    @admin.display(description="Created at", ordering="created_at")
+    def created_at_with_time(self, obj):
+        if obj.created_at is None:
+            return "—"
+        return timezone.localtime(obj.created_at).strftime("%d %b %Y, %H:%M")
 
     @admin.display(description="Code")
     def code_with_toggle(self, obj):

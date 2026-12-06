@@ -124,7 +124,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         return (value or "").strip().upper()
 
     def validate_email(self, value):
-        value = value.strip()
+        value = (value or "").strip().lower()
         if User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError(
                 "An account with this email already exists."
@@ -229,6 +229,9 @@ class LoginSerializer(TokenObtainPairSerializer):
         self.fields.pop(self.username_field, None)
         self.fields["email"] = serializers.EmailField(write_only=True)
 
+    def validate_email(self, value):
+        return (value or "").strip().lower()
+
     def validate(self, attrs):
         user = User.objects.filter(email__iexact=attrs["email"]).first()
         if user is None or not user.is_active or not user.check_password(
@@ -294,7 +297,7 @@ class UserSerializer(serializers.ModelSerializer):
         )
 
     def validate_email(self, value):
-        value = value.strip()
+        value = (value or "").strip().lower()
         queryset = User.objects.filter(email__iexact=value)
         if self.instance:
             queryset = queryset.exclude(pk=self.instance.pk)

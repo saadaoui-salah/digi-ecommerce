@@ -169,18 +169,14 @@ def charge(user, order, price):
     price = Decimal(price)
     account = User.objects.select_for_update().get(pk=user.pk)
 
+    changed = []
     if not account.free_spend:
         if Decimal(account.credit) < price:
             raise InsufficientCredit("Not enough credit for this purchase.")
-        Transaction.objects.create(
-            user=account,
-            kind=TransactionKind.ORDER,
-            amount=price,
-            method="Purchase",
-            note=f"Order {order.pk}",
-            order=order,
-        )
+        account.credit = Decimal(account.credit) - price
+        changed.append("credit")
 
+    # The purchase is recorded only as a Credit row - never a Transaction.
     Credit.objects.create(
         user=account,
         kind=CreditKind.DEBT,
@@ -189,7 +185,8 @@ def charge(user, order, price):
         note=f"Order {order.pk}",
     )
     account.owed = Decimal(account.owed) + price
-    account.save(update_fields=["owed"])
+    changed.append("owed")
+    account.save(update_fields=changed)
 
     account.refresh_from_db()
     user.credit = account.credit

@@ -24,7 +24,7 @@ import { useToast } from "@/components/toast";
 import { useSession } from "@/components/use-session";
 import { api, type Order, type OrderSummary, type Paginated } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import { formatDate } from "@/lib/datetime";
+import { formatDateTime } from "@/lib/datetime";
 
 const PAGE_SIZE = 10;
 
@@ -400,7 +400,7 @@ export function OrdersClient() {
                                 #{order.id}
                               </td>
                               <td className="px-5 py-4 whitespace-nowrap text-muted-foreground">
-                                {formatDate(order.created_at, locale)}
+                                {formatDateTime(order.created_at, locale)}
                               </td>
                               {/* Product, package and sub package in one column */}
                               <td className="px-5 py-4">
