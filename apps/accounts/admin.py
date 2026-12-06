@@ -467,7 +467,17 @@ class OrderAdmin(ModelAdmin):
         # The code is typed for on-demand orders; keep it a big textarea.
         code_field = form.base_fields.get("code")
         if code_field is not None:
-            code_field.widget = forms.Textarea(attrs={"rows": 4, "cols": 1000})
+            code_field.widget = forms.Textarea(
+                attrs={
+                    "rows": 50,
+                    "cols": 80,
+                    "style": (
+                        "width:100%;box-sizing:border-box;"
+                        "border:1px solid #94a3b8 !important;border-radius:8px;"
+                        "padding:10px;background:transparent;color:inherit"
+                    ),
+                }
+            )
 
         # A newly picked-up order defaults to the staff member handling it.
         assigned = form.base_fields.get("assigned_to")

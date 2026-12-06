@@ -161,6 +161,8 @@ UNFOLD = {
     "SITE_SYMBOL": "storefront",
     "SHOW_HISTORY": True,
     "SHOW_VIEW_ON_SITE": False,
+    # Auto-resize every admin textarea (autoResize="true").
+    "SCRIPTS": ["js/autoresize.js"],
     "DASHBOARD_CALLBACK": "config.dashboard.dashboard_callback",
     # The analytics page of the shop: the cards and the charts.
     "SITE_VIEWS": [
