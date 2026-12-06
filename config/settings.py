@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.analytics",
     "apps.catalog",
+    "django.forms",
 ]
 
 MIDDLEWARE = [
@@ -49,6 +50,9 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = "config.urls"
+
+# Let project-level template overrides win for form widgets too.
+FORM_RENDERER = "django.forms.renderers.TemplatesSetting"
 
 TEMPLATES = [
     {
@@ -162,7 +166,7 @@ UNFOLD = {
     "SHOW_HISTORY": True,
     "SHOW_VIEW_ON_SITE": False,
     # Auto-resize every admin textarea (autoResize="true").
-    "SCRIPTS": ["js/autoresize.js"],
+    "SCRIPTS": ["/static/js/autoresize.js"],
     "DASHBOARD_CALLBACK": "config.dashboard.dashboard_callback",
     # The analytics page of the shop: the cards and the charts.
     "SITE_VIEWS": [
