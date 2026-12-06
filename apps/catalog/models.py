@@ -445,8 +445,7 @@ class PackageCode(models.Model):
     package = models.ForeignKey(
         Package, on_delete=models.CASCADE, related_name="codes"
     )
-    code = models.CharField(
-        max_length=255,
+    code = models.TextField(
         help_text="Credentials in the form email|password. The admin also accepts several space-separated email:password pairs.",
     )
     is_used = models.BooleanField(default=False)

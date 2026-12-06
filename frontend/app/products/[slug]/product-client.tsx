@@ -17,6 +17,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { StyledSelect } from "@/components/ui/styled-select";
 import { SuccessCheck } from "@/components/success-check";
+import { useNotificationPopup } from "@/components/notification-popup";
 import { useToast } from "@/components/toast";
 import { useSession } from "@/components/use-session";
 import {
@@ -48,6 +49,7 @@ export function ProductClient({
   const { slug } = use(params);
   const { t, locale } = useI18n();
   const { user, checkingSession, signOut, refresh } = useSession();
+  const { showPopup } = useNotificationPopup();
   const [state, setState] = useState<ProductState | null>(null);
   const [selected, setSelected] = useState<PackageType | null>(null);
   const [selectedGroup, setSelectedGroup] = useState<number | null>(null);
@@ -156,14 +158,25 @@ export function ProductClient({
         // Only instant orders claim codes. A demand order is handled by staff,
         // so there is nothing to fetch — and a failed code lookup must never
         // turn a successful order into an error.
+        let credentials = "";
         if (selected.type === "immediate") {
           const claimed = await api<PackageCode[]>("/auth/codes/").catch(
             () => [],
           );
           setDelivered(claimed);
+          credentials = claimed
+            .map((code) => `${code.email} : ${code.password}`)
+            .join("\n");
         }
+
+        // Account credentials arrive in an acknowledged popup, not a toast.
+        showPopup({
+          title: t("product.orderPlaced"),
+          body: credentials || `${selected.name} · ${product.name}`,
+          tone: "order",
+          requireAction: true,
+        });
         setBuyDone(true);
-        notify(t("product.orderPlaced"), "success");
         setTimeout(() => setBuyDone(false), 2500);
       } catch (error) {
         if (error instanceof ApiError && error.status === 409) {
@@ -186,7 +199,7 @@ export function ProductClient({
         setBuying(false);
       }
     },
-    [product, selected, quantity, t, notify, refresh],
+    [product, selected, quantity, t, notify, refresh, showPopup],
   );
 
   const handleBuy = useCallback(async () => {

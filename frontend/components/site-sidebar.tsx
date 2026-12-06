@@ -48,7 +48,10 @@ export function SiteSidebar({
   onSignOut?: () => void;
 }) {
   const { t } = useI18n();
-  const { signingOut } = useSession();
+  const { signingOut, user: sessionUser } = useSession();
+  // Prefer the live session over the server-provided prop so a purchase
+  // updates the balance in place, without a page reload.
+  const balanceUser = sessionUser ?? user;
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -94,20 +97,20 @@ export function SiteSidebar({
           <LanguageSwitcher />
         </div>
 
-        {user && (
+        {balanceUser && (
           <div className="border-b border-border px-5 py-4">
             <p className="truncate text-sm font-medium text-foreground">
-              {`${user.first_name} ${user.last_name}`.trim() || user.username}
+              {`${balanceUser.first_name} ${balanceUser.last_name}`.trim() || balanceUser.username}
             </p>
             <p className="mt-0.5 truncate text-xs text-muted-foreground">
-              {user.email}
+              {balanceUser.email}
             </p>
             <div className="mt-3 flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2.5 text-sm">
               <Wallet className="size-4 shrink-0 text-sky-600 dark:text-sky-300" />
               <span className="font-semibold text-foreground">
-                {user.free_spend && Number(user.credit) === 0
+                {balanceUser.free_spend && Number(balanceUser.credit) === 0
                   ? t("credits.unlimited")
-                  : `${Number(user.credit).toFixed(2)} DA`}
+                  : `${Number(balanceUser.credit).toFixed(2)} DA`}
               </span>
               <span className="text-xs text-muted-foreground">
                 {t("common.credit")}
@@ -155,7 +158,7 @@ export function SiteSidebar({
             className="btn-animate flex h-10 items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground hover:bg-surface-muted hover:text-foreground"
           >
             <HandCoins className="size-4 shrink-0" />
-            {t("credits.eyebrow")}
+            {t("credits.sidebarLabel")}
           </Link>
           <Link
             href="/referrals"

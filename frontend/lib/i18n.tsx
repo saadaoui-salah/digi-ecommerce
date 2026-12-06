@@ -97,6 +97,7 @@ const en = {
   "notifications.empty": "No notifications yet.",
   "notifications.markAllRead": "Mark all read",
   "notifications.dismiss": "Dismiss",
+  "notifications.ok": "OK",
 
   "nav.how": "How it works",
   "nav.catalog": "Catalog",
@@ -247,7 +248,7 @@ const en = {
   "orders.copied": "Copied",
   "orders.copyFailed": "Could not copy the code.",
   "orders.codeNotReady": "The code is not delivered yet.",
-  "orders.codePending": "Delivered once ready",
+  "orders.codePending": "Will be delivered soon",
   "orders.months": "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec",
   "orders.statusDelivered": "Delivered",
   "orders.statusPending": "Pending",
@@ -288,6 +289,7 @@ const en = {
   "transactions.errorTitle": "We couldn't load your transactions.",
 
   "credits.eyebrow": "Balances",
+  "credits.sidebarLabel": "Credit",
   "referrals.eyebrow": "Referrals",
   "referrals.title": "Your referrals",
   "referrals.copy":
@@ -540,6 +542,7 @@ const fr = {
   "notifications.empty": "Aucune notification.",
   "notifications.markAllRead": "Tout marquer comme lu",
   "notifications.dismiss": "Ignorer",
+  "notifications.ok": "OK",
 
   "nav.how": "Comment ça marche",
   "nav.catalog": "Catalogue",
@@ -691,7 +694,7 @@ const fr = {
   "orders.copied": "Copié",
   "orders.copyFailed": "Impossible de copier le code.",
   "orders.codeNotReady": "Le code n'est pas encore livré.",
-  "orders.codePending": "Livré dès qu'il est prêt",
+  "orders.codePending": "Sera livré bientôt",
   "orders.months": "janv.,févr.,mars,avr.,mai,juin,juil.,août,sept.,oct.,nov.,déc.",
   "orders.statusDelivered": "Livrée",
   "orders.statusPending": "En attente",
@@ -732,6 +735,7 @@ const fr = {
   "transactions.errorTitle": "Impossible de charger vos transactions.",
 
   "credits.eyebrow": "Soldes",
+  "credits.sidebarLabel": "Crédit",
   "referrals.eyebrow": "Parrainages",
   "referrals.title": "Vos parrainages",
   "referrals.copy":
@@ -988,6 +992,7 @@ const ar = {
   "notifications.empty": "لا توجد إشعارات بعد.",
   "notifications.markAllRead": "تعليم الكل كمقروء",
   "notifications.dismiss": "إغلاق",
+  "notifications.ok": "حسناً",
 
   "nav.how": "كيف يعمل",
   "nav.catalog": "المتجر",
@@ -1135,7 +1140,7 @@ const ar = {
   "orders.copied": "تم النسخ",
   "orders.copyFailed": "تعذر نسخ الرمز.",
   "orders.codeNotReady": "لم يتم تسليم الرمز بعد.",
-  "orders.codePending": "يُسلَّم عند الجاهزية",
+  "orders.codePending": "سيتم التسليم قريبًا",
   "orders.months": "ينا,فبر,مار,أبر,ماي,يون,يول,أغس,سبت,أكت,نوف,ديس",
   "orders.statusDelivered": "تم التسليم",
   "orders.statusPending": "قيد الانتظار",
@@ -1176,6 +1181,7 @@ const ar = {
   "transactions.errorTitle": "تعذر تحميل معاملاتك.",
 
   "credits.eyebrow": "الأرصدة المستحقة",
+  "credits.sidebarLabel": "ائتمان",
   "referrals.eyebrow": "الإحالات",
   "referrals.title": "إحالاتك",
   "referrals.copy":

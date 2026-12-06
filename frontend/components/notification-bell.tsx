@@ -30,6 +30,7 @@ const statusLabels: Record<string, string> = {
  *  the small toast. */
 const POPUP_KINDS = new Set([
   "account_approved",
+  "credit_topup",
   "order_placed",
   "order_assigned",
   "status_changed",
@@ -185,7 +186,12 @@ export function NotificationBell() {
             showPopup({
               title: text.title,
               body: text.body,
-              tone: item.kind === "account_approved" ? "approved" : "order",
+              tone:
+                item.kind === "account_approved"
+                  ? "approved"
+                  : item.kind === "credit_topup"
+                    ? "credit"
+                    : "order",
             });
           } else if (!toastShown) {
             notify(text.title, "info");

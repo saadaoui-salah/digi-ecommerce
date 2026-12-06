@@ -237,17 +237,12 @@ def create_order(
             order=order,
         )
     else:
+        # The customer already sees the order-placed popup in the browser;
+        # only the staff need a persisted notification about new work.
         notify_admins(
             NotificationKind.ORDER_PLACED,
             f"New on-demand order #{order.pk}",
             f"{user} ordered {product.name} ({package.name}).",
-            order=order,
-        )
-        notify(
-            user,
-            NotificationKind.ORDER_PLACED,
-            "We received your order",
-            f"An admin will start working on {product.name} shortly.",
             order=order,
         )
 
