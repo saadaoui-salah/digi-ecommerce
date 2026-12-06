@@ -488,9 +488,12 @@ class OrderAdmin(ModelAdmin):
 
     @admin.display(description="Created at", ordering="created_at")
     def created_at_with_time(self, obj):
-        if obj.created_at is None:
+        value = obj.created_at
+        if value is None:
             return "—"
-        return timezone.localtime(obj.created_at).strftime("%d %b %Y, %H:%M")
+        if timezone.is_aware(value):
+            value = timezone.localtime(value)
+        return value.strftime("%d %b %Y, %H:%M")
 
     @admin.display(description="Code")
     def code_with_toggle(self, obj):

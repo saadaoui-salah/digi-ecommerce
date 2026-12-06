@@ -1327,7 +1327,9 @@ class OnDemandWorkflowTests(APITestCase):
                 ).exists()
             )
 
-        self.assertTrue(
+        # The customer sees the order popup in the browser, not a stored
+        # "we received your order" notification.
+        self.assertFalse(
             Notification.objects.filter(
                 recipient=self.customer, order=order
             ).exists()
@@ -1426,6 +1428,12 @@ class OnDemandWorkflowTests(APITestCase):
 
     def test_customer_reads_the_notifications(self):
         order = self._place_order()
+        self._login_admin()
+        self.client.post(
+            f"/api/auth/orders/{order.pk}/status/",
+            {"status": OrderStatus.DELIVERED},
+            format="json",
+        )
         self.client.post(
             "/api/auth/token/",
             {"email": "alice@example.com", "password": "strong-password-123"},
