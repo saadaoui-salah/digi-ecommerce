@@ -101,7 +101,7 @@ const en = {
   "notifications.codePurchased": "Code purchased",
 
   "nav.how": "How it works",
-  "nav.catalog": "Catalog",
+  "nav.catalog": "Store",
   "nav.signIn": "Sign in",
   "nav.createAccount": "Create account",
   "nav.join": "Join",
@@ -546,7 +546,7 @@ const fr = {
   "notifications.codePurchased": "Code acheté",
 
   "nav.how": "Comment ça marche",
-  "nav.catalog": "Catalogue",
+  "nav.catalog": "Store",
   "nav.signIn": "Se connecter",
   "nav.createAccount": "Créer un compte",
   "nav.join": "Rejoindre",
