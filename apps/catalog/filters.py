@@ -60,14 +60,14 @@ class ProductFilter(FilterSet):
 
     def filter_promoted(self, queryset, name, value):
         """Only the products a current promotion applies to (or the rest)."""
-        rows = list(
-            queryset.annotate(
-                price_from=Min(
-                    "packages__price", filter=Q(packages__is_active=True)
-                )
-            ).values("id", "category_id", "price_from")
+        package_ids = list(
+            queryset.values_list("packages__pk", flat=True).distinct()
         )
-        promoted_ids = list(current_promotions(rows))
+        promoted_package_ids = set(current_promotions(package_ids))
+        promoted_ids = set(
+            queryset.filter(packages__pk__in=promoted_package_ids)
+            .values_list("pk", flat=True)
+        )
         if value:
             return queryset.filter(pk__in=promoted_ids)
         return queryset.exclude(pk__in=promoted_ids)

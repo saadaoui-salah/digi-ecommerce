@@ -155,8 +155,7 @@ class ProductImageInline(TabularInline):
 class PromotionAdmin(ModelAdmin):
     list_display = (
         "name",
-        "product",
-        "category",
+        "package",
         "percentage",
         "discounted_price",
         "base_price",
@@ -164,17 +163,17 @@ class PromotionAdmin(ModelAdmin):
         "is_active",
         "ends_at",
     )
-    list_filter = ("is_active", "category")
-    search_fields = ("name", "product__name", "category__name")
-    autocomplete_fields = ("product", "category")
+    list_filter = ("is_active",)
+    search_fields = ("name", "package__name", "package__product__name")
+    autocomplete_fields = ("package",)
     readonly_fields = ("base_price", "created_at", "updated_at")
     fieldsets = (
         (
             None,
             {
-                "fields": ("name", "product", "category", "is_active"),
+                "fields": ("name", "package", "is_active"),
                 "description": (
-                    "Apply the promotion to a product or to a whole category."
+                    "Apply the promotion to a single package."
                 ),
             },
         ),
@@ -195,7 +194,7 @@ class PromotionAdmin(ModelAdmin):
         return (
             super()
             .get_queryset(request)
-            .select_related("product", "category")
+            .select_related("package")
         )
 
     @admin.display(description="Original price")

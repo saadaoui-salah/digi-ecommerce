@@ -236,7 +236,7 @@ class PromotionTests(APITestCase):
 
     def test_percentage_calculates_the_discounted_price(self):
         promotion = Promotion.objects.create(
-            name="Spring sale", product=self.product, percentage=Decimal("25.00")
+            name="Spring sale", package=self.product.packages.first(), percentage=Decimal("25.00")
         )
 
         self.assertEqual(promotion.discounted_price, Decimal("15.00"))
@@ -244,7 +244,7 @@ class PromotionTests(APITestCase):
     def test_discounted_price_calculates_the_percentage(self):
         promotion = Promotion.objects.create(
             name="Flash sale",
-            product=self.product,
+            package=self.product.packages.first(),
             discounted_price=Decimal("15.00"),
         )
 
@@ -252,7 +252,7 @@ class PromotionTests(APITestCase):
 
     def test_product_endpoint_returns_the_discounted_price(self):
         Promotion.objects.create(
-            name="Spring sale", product=self.product, percentage=Decimal("50.00")
+            name="Spring sale", package=self.product.packages.first(), percentage=Decimal("50.00")
         )
 
         response = self.client.get("/api/products/pro-pack/")
@@ -262,9 +262,11 @@ class PromotionTests(APITestCase):
         self.assertEqual(response.data["price_current"], "10.00")
         self.assertEqual(response.data["promotion"]["percentage"], "50.00")
 
-    def test_category_promotion_applies_to_every_product_in_it(self):
+    def test_promotion_applies_only_to_its_package(self):
         Promotion.objects.create(
-            name="Category sale", category=self.category, percentage=Decimal("10.00")
+            name="Package sale",
+            package=self.other.packages.first(),
+            percentage=Decimal("10.00"),
         )
 
         response = self.client.get("/api/products/?category_slug=bundles")
@@ -272,13 +274,13 @@ class PromotionTests(APITestCase):
         prices = {
             item["slug"]: item["price_current"] for item in response.data["results"]
         }
-        self.assertEqual(prices["pro-pack"], "18.00")
+        self.assertEqual(prices["pro-pack"], "20.00")
         self.assertEqual(prices["basic-pack"], "36.00")
 
     def test_expired_promotion_is_ignored(self):
         Promotion.objects.create(
             name="Old sale",
-            product=self.product,
+            package=self.product.packages.first(),
             percentage=Decimal("50.00"),
             is_active=False,
         )
@@ -290,7 +292,7 @@ class PromotionTests(APITestCase):
 
     def test_package_prices_carry_the_discount(self):
         Promotion.objects.create(
-            name="Spring sale", product=self.product, percentage=Decimal("50.00")
+            name="Spring sale", package=self.product.packages.first(), percentage=Decimal("50.00")
         )
 
         response = self.client.get(f"/api/packages/?product={self.product.id}")
@@ -308,10 +310,10 @@ class PromotionTests(APITestCase):
             product=themed, name="Monthly", price="30.00", stock=3
         )
         Promotion.objects.create(
-            name="Spring sale", product=self.product, percentage=Decimal("50.00")
+            name="Spring sale", package=self.product.packages.first(), percentage=Decimal("50.00")
         )
         Promotion.objects.create(
-            name="Category sale", category=other_category, percentage=Decimal("10.00")
+            name="Theme sale", package=themed.packages.first(), percentage=Decimal("10.00")
         )
 
         response = self.client.get("/api/products/?promoted=true")
@@ -329,7 +331,7 @@ class PromotionTests(APITestCase):
             product=themed, name="Monthly", price="30.00", stock=3
         )
         Promotion.objects.create(
-            name="Spring sale", product=self.product, percentage=Decimal("50.00")
+            name="Spring sale", package=self.product.packages.first(), percentage=Decimal("50.00")
         )
 
         response = self.client.get(f"/api/products/?category={self.category.id}")

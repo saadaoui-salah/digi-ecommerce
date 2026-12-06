@@ -4,6 +4,7 @@ from rest_framework import serializers
 
 from apps.accounts.models import Coupon
 
+from .promotions import current_promotions
 from .models import (
     Category,
     Package,
@@ -57,8 +58,7 @@ class PromotionSerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "name",
-            "product",
-            "category",
+            "package",
             "percentage",
             "discounted_price",
             "base_price",
@@ -118,10 +118,8 @@ class PackageSerializer(serializers.ModelSerializer):
         )
 
     def get_price_current(self, obj):
-        promotion = self.context.get("promotion_for_product", {}).get(obj.product_id)
-        price = obj.price
-        if promotion is not None:
-            price = promotion.price_for(price)
+        promotion = current_promotions([obj.pk]).get(obj.pk)
+        price = obj.price if promotion is None else promotion.price_for(obj.price)
         return f"{Decimal(price):.2f}"
 
 
@@ -214,8 +212,15 @@ class ProductSerializer(serializers.ModelSerializer):
         )
 
     def _promotion(self, obj):
-        promotions = self.context.get("promotion_for_product", {})
-        return promotions.get(obj.id)
+        # Promotions are per package; a product shows its first package's promo.
+        package_ids = [pkg.pk for pkg in obj.packages.all()]
+        if not package_ids:
+            return None
+        promotions = current_promotions(package_ids)
+        for pkg_id in package_ids:
+            if pkg_id in promotions:
+                return promotions[pkg_id]
+        return None
 
     def get_price_current(self, obj):
         price = obj.price_from

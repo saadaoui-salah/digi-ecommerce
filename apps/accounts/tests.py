@@ -727,7 +727,7 @@ class OrderApiTests(APITestCase):
             package=self.package, code="buyer@example.com|secret-pass"
         )
         Promotion.objects.create(
-            name="Launch sale", product=self.product, percentage=Decimal("20.00")
+            name="Launch sale", package=self.package, percentage=Decimal("20.00")
         )
 
         response = self.client.post(

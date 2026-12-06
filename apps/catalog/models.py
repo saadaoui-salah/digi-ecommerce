@@ -161,22 +161,15 @@ class Product(SlugModel):
 
 
 class Promotion(models.Model):
-    """A discount on a product or a whole category.
+    """A discount on a single package.
 
     The admin fills in either a percentage or a fixed price and the other one
-    is calculated from the original price.
+    is calculated from the original package price.
     """
 
     name = models.CharField(max_length=120)
-    product = models.ForeignKey(
-        Product,
-        on_delete=models.CASCADE,
-        null=True,
-        blank=True,
-        related_name="promotions",
-    )
-    category = models.ForeignKey(
-        Category,
+    package = models.ForeignKey(
+        "catalog.Package",
         on_delete=models.CASCADE,
         null=True,
         blank=True,
@@ -222,16 +215,7 @@ class Promotion(models.Model):
         override = getattr(self, "_base_price", None)
         if override is not None:
             return override
-        if self.product_id:
-            return self.product.lowest_price
-        if self.category_id:
-            prices = [
-                product.lowest_price
-                for product in self.category.products.filter(is_active=True)
-            ]
-            prices = [price for price in prices if price is not None]
-            return min(prices) if prices else None
-        return None
+        return self.package.price if self.package_id else None
 
     @property
     def is_current(self):
