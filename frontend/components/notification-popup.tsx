@@ -35,7 +35,6 @@ const PopupContext = createContext<PopupContextValue | null>(null);
 // Set as inline animationDuration on the card so the JS timers and the CSS
 // keyframes can never drift apart.
 const ANIMATION_MS = 560;
-const HOLD_MS = 4800;
 
 type State = {
   queue: QueuedPopup[];
@@ -91,19 +90,17 @@ export function PopupProvider({ children }: { children: ReactNode }) {
 
   const { current, phase } = state;
 
+  // When the exit animation finishes, show the next queued notification.
+  // Notifications never auto-dismiss; they close on click or click-outside.
   useEffect(() => {
-    if (!current || current.requireAction) return;
-    const exiting = phase === "exit";
-    const timer = setTimeout(
-      () => dispatch(exiting ? { type: "finish" } : { type: "advance" }),
-      exiting ? ANIMATION_MS : HOLD_MS,
-    );
+    if (!current || phase !== "exit") return;
+    const timer = setTimeout(() => dispatch({ type: "finish" }), ANIMATION_MS);
     return () => clearTimeout(timer);
   }, [current, phase]);
 
-  // Corner notifications close when the visitor clicks outside them.
+  // Notifications close when the visitor clicks outside them.
   useEffect(() => {
-    if (!current || current.requireAction) return;
+    if (!current) return;
     function handlePointerDown(event: PointerEvent) {
       const target = event.target as Node | null;
       if (target && cardRef.current?.contains(target)) return;

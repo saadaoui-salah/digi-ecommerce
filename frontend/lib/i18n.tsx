@@ -98,6 +98,7 @@ const en = {
   "notifications.markAllRead": "Mark all read",
   "notifications.dismiss": "Dismiss",
   "notifications.ok": "OK",
+  "notifications.codePurchased": "Code purchased",
 
   "nav.how": "How it works",
   "nav.catalog": "Catalog",
@@ -542,6 +543,7 @@ const fr = {
   "notifications.markAllRead": "Tout marquer comme lu",
   "notifications.dismiss": "Ignorer",
   "notifications.ok": "OK",
+  "notifications.codePurchased": "Code acheté",
 
   "nav.how": "Comment ça marche",
   "nav.catalog": "Catalogue",
@@ -991,6 +993,7 @@ const ar = {
   "notifications.markAllRead": "تعليم الكل كمقروء",
   "notifications.dismiss": "إغلاق",
   "notifications.ok": "حسناً",
+  "notifications.codePurchased": "تم شراء الكود",
 
   "nav.how": "كيف يعمل",
   "nav.catalog": "المتجر",

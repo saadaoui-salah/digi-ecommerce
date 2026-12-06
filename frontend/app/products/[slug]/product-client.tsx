@@ -17,6 +17,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { StyledSelect } from "@/components/ui/styled-select";
 import { SuccessCheck } from "@/components/success-check";
+import { OrderPurchasedDialog } from "@/components/order-purchased-dialog";
 import { useNotificationPopup } from "@/components/notification-popup";
 import { useToast } from "@/components/toast";
 import { useSession } from "@/components/use-session";
@@ -58,6 +59,8 @@ export function ProductClient({
   const [buyDone, setBuyDone] = useState(false);
   const [buyError, setBuyError] = useState("");
   const [delivered, setDelivered] = useState<PackageCode[]>([]);
+  const [purchasedOpen, setPurchasedOpen] = useState(false);
+  const [purchasedCredentials, setPurchasedCredentials] = useState("");
   const [infoOpen, setInfoOpen] = useState(false);
   const [buyerInfo, setBuyerInfo] = useState("");
   const [infoError, setInfoError] = useState("");
@@ -169,13 +172,19 @@ export function ProductClient({
             .join("\n");
         }
 
-        // Account credentials arrive in an acknowledged popup, not a toast.
-        showPopup({
-          title: t("product.orderPlaced"),
-          body: credentials || `${selected.name} · ${product.name}`,
-          tone: "order",
-          requireAction: true,
-        });
+        if (selected.type === "immediate") {
+          // Immediate orders: centered modal, title + "code purchased" + button.
+          setPurchasedCredentials(credentials);
+          setPurchasedOpen(true);
+        } else {
+          // Other orders keep the corner notification, never auto-dismissed.
+          showPopup({
+            title: t("product.orderPlaced"),
+            body: credentials || `${selected.name} · ${product.name}`,
+            tone: "order",
+            requireAction: true,
+          });
+        }
         setBuyDone(true);
         setTimeout(() => setBuyDone(false), 2500);
       } catch (error) {
@@ -620,6 +629,15 @@ export function ProductClient({
           </div>
         </div>
       )}
+
+      <OrderPurchasedDialog
+        open={purchasedOpen}
+        onClose={() => setPurchasedOpen(false)}
+        title={t("product.orderPlaced")}
+        content={t("notifications.codePurchased")}
+        credentials={purchasedCredentials}
+        buttonLabel={t("notifications.ok")}
+      />
 
       <SiteFooter />
     </div>
