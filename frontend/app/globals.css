@@ -892,3 +892,10 @@ html:has(#theme-dark:checked) {
     opacity: 0 !important;
   }
 }
+
+/* Full-width pages: no max-width page containers. */
+@media all {
+  .max-w-6xl { max-width: 100%; }
+  .max-w-7xl { max-width: 100%; }
+  main { width: 100%; }
+}
