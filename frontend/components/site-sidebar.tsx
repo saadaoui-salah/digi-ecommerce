@@ -7,7 +7,6 @@ import {
   ArrowRight,
   ChartNoAxesColumn,
   HandCoins,
-  House,
   Loader2,
   LayoutList,
   Receipt,
@@ -120,14 +119,6 @@ export function SiteSidebar({
         )}
 
         <nav className="space-y-1 px-3 py-4">
-          <Link
-            href="/"
-            onClick={closeSidebar}
-            className="btn-animate flex h-10 items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground hover:bg-surface-muted hover:text-foreground"
-          >
-            <House className="size-4 shrink-0" />
-            {t("common.home")}
-          </Link>
           <Link
             href="/catalog"
             onClick={closeSidebar}
