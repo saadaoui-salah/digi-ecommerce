@@ -351,12 +351,13 @@ class PackageCodeInlineForm(forms.ModelForm):
         required=False,
         widget=forms.Textarea(
             attrs={
-                "rows": 50,
-                "cols": 1000,
+                "rows": 80,
+                "cols": 80,
                 "placeholder": "email:password  email:password  …",
                 "style": (
-                    "width:100%;min-height:520px;border:1px solid var(--color-base-300);"
-                    "border-radius:8px;padding:10px;background:transparent;color:inherit"
+                    "width:100%;min-height:520px;box-sizing:border-box;"
+                    "border:1px solid #94a3b8 !important;border-radius:8px;"
+                    "padding:10px;background:transparent;color:inherit"
                 ),
             }
         ),
