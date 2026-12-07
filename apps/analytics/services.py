@@ -319,15 +319,15 @@ def debts_by_region():
     """
     rows = (
         Credit.objects.filter(
-            kind=CreditKind.DEBT, user__wilaya__isnull=False
+            kind=CreditKind.DEBT, user__daira__region__isnull=False
         )
-        .values("user__wilaya__region__name")
+        .values("user__daira__region__name")
         .annotate(total=Sum("amount"))
         .order_by("-total")
     )
 
     return [
-        (row["user__wilaya__region__name"], f"{Decimal(row['total'] or 0):.2f}")
+        (row["user__daira__region__name"], f"{Decimal(row['total'] or 0):.2f}")
         for row in rows
         if row["total"]
     ]

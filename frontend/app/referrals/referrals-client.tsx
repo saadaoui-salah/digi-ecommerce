@@ -1,46 +1,70 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Link2, Percent, Users, Wallet } from "lucide-react";
+import { Link2, Loader2, Percent, Users, Wallet } from "lucide-react";
 
 import { AccountGate } from "@/components/account-gate";
 import { CopyButton } from "@/components/copy-button";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { TableSkeleton } from "@/components/skeletons";
+import { useToast } from "@/components/toast";
 import { useSession } from "@/components/use-session";
 import { api, type ReferralProgram } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import { formatDate } from "@/lib/datetime";
+import { formatTableDate } from "@/lib/datetime";
 
 export function ReferralsClient() {
   const { t, locale } = useI18n();
-  const { user, signOut } = useSession();
+  const { user, signOut, refresh } = useSession();
+  const { notify } = useToast();
   const [data, setData] = useState<ReferralProgram | null>(null);
   const [error, setError] = useState(false);
+  const [claimingId, setClaimingId] = useState<number | null>(null);
+
+  const load = () =>
+    api<ReferralProgram>("/auth/referrals/")
+      .then((res) => {
+        setData(res);
+        setError(false);
+        return res;
+      })
+      .catch(() => {
+        setError(true);
+        setData(null);
+        return null;
+      });
 
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
 
-    api<ReferralProgram>("/auth/referrals/")
-      .then((res) => {
-        if (!cancelled) {
-          setData(res);
-          setError(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setError(true);
-          setData(null);
-        }
-      });
+    load().then((res) => {
+      if (cancelled && res) return;
+    });
 
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
+
+  /** Move one earning to the balance — the shop pays nothing out by itself. */
+  const claim = async (id: number) => {
+    setClaimingId(id);
+    try {
+      await api<{ balance: string }>(`/auth/referrals/${id}/claim/`, {
+        method: "POST",
+      });
+      // The balance moved, so the header and the cards need the new figure.
+      await Promise.all([load(), refresh()]);
+      notify(t("referrals.claimed"), "success");
+    } catch {
+      notify(t("referrals.claimFailed"), "error");
+    } finally {
+      setClaimingId(null);
+    }
+  };
 
   const link =
     typeof window !== "undefined" && data?.code
@@ -174,7 +198,7 @@ export function ReferralsClient() {
                           </p>
                         ) : (
                           <div className="overflow-x-auto">
-                            <table className="w-full min-w-[560px] text-sm">
+                            <table className="w-full min-w-[720px] text-sm">
                               <thead>
                                 <tr className="border-b border-border bg-surface-muted/60 text-[11px] tracking-[0.14em] text-muted-foreground uppercase">
                                   <th className="px-5 py-3.5 text-start font-medium">
@@ -188,6 +212,11 @@ export function ReferralsClient() {
                                   </th>
                                   <th className="px-5 py-3.5 text-end font-medium">
                                     {t("referrals.date")}
+                                  </th>
+                                  <th className="px-5 py-3.5 text-end font-medium">
+                                    <span className="sr-only">
+                                      {t("referrals.claim")}
+                                    </span>
                                   </th>
                                 </tr>
                               </thead>
@@ -212,7 +241,28 @@ export function ReferralsClient() {
                                       {earning.amount} DA
                                     </td>
                                     <td className="px-5 py-4 text-end whitespace-nowrap text-muted-foreground">
-                                      {formatDate(earning.created_at, locale)}
+                                      {formatTableDate(earning.created_at, locale)}
+                                    </td>
+                                    <td className="px-5 py-4 text-end whitespace-nowrap">
+                                      {earning.claimed_at ? (
+                                        <span className="inline-flex items-center rounded-md bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-500/20 ring-inset dark:text-emerald-300">
+                                          {t("referrals.claimed")}
+                                        </span>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          disabled={claimingId === earning.id}
+                                          onClick={() => claim(earning.id)}
+                                          className="btn-animate inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+                                        >
+                                          {claimingId === earning.id && (
+                                            <Loader2 className="size-3.5 animate-spin" />
+                                          )}
+                                          {claimingId === earning.id
+                                            ? t("referrals.claiming")
+                                            : t("referrals.claim")}
+                                        </button>
+                                      )}
                                     </td>
                                   </tr>
                                 ))}

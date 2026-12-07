@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -321,6 +322,51 @@ class PromotionTests(APITestCase):
         slugs = {item["slug"] for item in response.data["results"]}
         self.assertEqual(slugs, {"pro-pack", "theme-pack"})
 
+    def test_a_product_wide_promotion_applies_to_every_package(self):
+        Package.objects.create(
+            product=self.product, name="Yearly", price="40.00", stock=3
+        )
+        Promotion.objects.create(
+            name="Whole product sale",
+            product=self.product,
+            percentage=Decimal("50.00"),
+        )
+
+        response = self.client.get(f"/api/packages/?product={self.product.id}")
+
+        prices = {item["price_current"] for item in response.data["results"]}
+        self.assertEqual(prices, {"10.00", "20.00"})
+
+        detail = self.client.get("/api/products/pro-pack/")
+        self.assertEqual(detail.data["price_current"], "10.00")
+        self.assertIsNotNone(detail.data["promotion"])
+
+    def test_a_package_promotion_wins_over_the_product_wide_one(self):
+        Promotion.objects.create(
+            name="Whole product sale",
+            product=self.product,
+            percentage=Decimal("50.00"),
+        )
+        Promotion.objects.create(
+            name="Package sale",
+            package=self.product.packages.first(),
+            percentage=Decimal("10.00"),
+        )
+
+        response = self.client.get(f"/api/packages/?product={self.product.id}")
+
+        self.assertEqual(response.data["results"][0]["price_current"], "18.00")
+
+    def test_a_promotion_needs_exactly_one_target(self):
+        with self.assertRaises(ValidationError):
+            Promotion(name="No target").full_clean()
+        with self.assertRaises(ValidationError):
+            Promotion(
+                name="Both targets",
+                package=self.product.packages.first(),
+                product=self.product,
+            ).full_clean()
+
     def test_a_category_filter_lists_the_products_of_that_category(self):
         """A category returns its own products, promoted or not."""
         other_category = Category.objects.create(name="Themes", slug="themes")
@@ -535,7 +581,7 @@ class BulkPackageCodeTests(TestCase):
         package = Package.objects.create(product=product, name="Monthly", price="10.00")
         PackageCode.objects.create(
             package=package,
-            code="a@example.com:pass1 b@example.com:pass2 c@example.com:pass3",
+            code="a@example.com:pass1\nb@example.com:pass2\nc@example.com:pass3",
         )
         codes = list(package.codes.order_by("id"))
         self.assertEqual(len(codes), 3)
@@ -545,6 +591,43 @@ class BulkPackageCodeTests(TestCase):
             "c@example.com",
         ])
         self.assertEqual([c.password for c in codes], ["pass1", "pass2", "pass3"])
+
+    def test_blank_lines_are_ignored(self):
+        category = Category.objects.create(name="Blanks", slug="blanks")
+        product = Product.objects.create(
+            category=category, name="Blanks", slug="blanks"
+        )
+        package = Package.objects.create(product=product, name="Monthly", price="10.00")
+        PackageCode.objects.create(
+            package=package,
+            code="\n  a@example.com:pass1  \n\n\nb@example.com:pass2\n",
+        )
+        codes = list(package.codes.order_by("id"))
+        self.assertEqual(len(codes), 2)
+        self.assertEqual([c.email for c in codes], [
+            "a@example.com",
+            "b@example.com",
+        ])
+
+    def test_inline_form_rejects_a_line_without_a_password(self):
+        from .admin import PackageCodeInlineForm
+
+        form = PackageCodeInlineForm(data={"code": "a@example.com:pass1\nnot-a-credential"})
+        self.assertFalse(form.is_valid())
+        self.assertIn("code", form.errors)
+        self.assertIn("email:password", str(form.errors["code"]))
+
+    def test_inline_form_keeps_one_credential_per_line(self):
+        from .admin import PackageCodeInlineForm
+
+        form = PackageCodeInlineForm(
+            data={"code": "a@example.com:pass1\nb@example.com:pass2"}
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(
+            form.cleaned_data["code"],
+            "a@example.com|pass1\nb@example.com|pass2",
+        )
 
     def test_code_removal_never_breaks_the_stock_constraint(self):
         staff = get_user_model().objects.create_user(

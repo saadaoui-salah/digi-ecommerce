@@ -24,14 +24,14 @@ import { useToast } from "@/components/toast";
 import { useSession } from "@/components/use-session";
 import { api, type Order, type OrderSummary, type Paginated } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import { formatDateTime } from "@/lib/datetime";
+import { formatTableDate } from "@/lib/datetime";
 
 const PAGE_SIZE = 10;
 
 type SoldFilter = "all" | "sold" | "unsold";
 
 function maskCode(value: string) {
-  if (value.length <= 12) return value;
+  if (value.length <= 8) return "•".repeat(value.length);
   return `${value.slice(0, 4)}…${value.slice(-4)}`;
 }
 
@@ -73,7 +73,7 @@ export function OrdersClient() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draftPrice, setDraftPrice] = useState("");
   const [savingId, setSavingId] = useState<number | null>(null);
-  const [revealed, setRevealed] = useState<Record<number, boolean>>({});
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -400,7 +400,7 @@ export function OrdersClient() {
                                 #{order.id}
                               </td>
                               <td className="px-5 py-4 whitespace-nowrap text-muted-foreground">
-                                {formatDateTime(order.created_at, locale)}
+                                {formatTableDate(order.created_at, locale)}
                               </td>
                               {/* Product, package and sub package in one column */}
                               <td className="px-5 py-4">
@@ -477,9 +477,10 @@ export function OrdersClient() {
                                     title={
                                       order.sold_at
                                         ? t("orders.soldOn", {
-                                            date: new Date(
+                                            date: formatTableDate(
                                               order.sold_at,
-                                            ).toLocaleDateString(),
+                                              locale,
+                                            ),
                                           })
                                         : t("orders.soldPriceLabel")
                                     }
@@ -512,39 +513,58 @@ export function OrdersClient() {
                               </td>
                               <td className="px-5 py-4">
                                 {order.status === "delivered" && order.code_ready ? (
-                                  <div className="flex items-center gap-2">
-                                    <code className="rounded-md bg-surface-muted px-2 py-1 font-mono text-xs text-foreground">
-                                      {revealed[order.id]
-                                        ? order.code_value
-                                        : maskCode(order.code_value)}
-                                    </code>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setRevealed((current) => ({
-                                          ...current,
-                                          [order.id]: !current[order.id],
-                                        }))
-                                      }
-                                      title={
-                                        revealed[order.id]
-                                          ? t("orders.hideCode")
-                                          : t("orders.showCode")
-                                      }
-                                      aria-label={
-                                        revealed[order.id]
-                                          ? t("orders.hideCode")
-                                          : t("orders.showCode")
-                                      }
-                                      className="btn-animate grid size-8 place-items-center rounded-lg border border-border bg-card/60 text-muted-foreground hover:border-foreground/20 hover:text-foreground"
-                                    >
-                                      {revealed[order.id] ? (
-                                        <EyeOff className="size-3.5" />
-                                      ) : (
-                                        <Eye className="size-3.5" />
-                                      )}
-                                    </button>
-                                    <CopyButton value={order.code_value} showLabel />
+                                  <div className="flex flex-col gap-2">
+                                    {(order.code_value ?? "")
+                                      .split("\n")
+                                      .map((line) => line.trim())
+                                      .filter(Boolean)
+                                      .map((code, index) => {
+                                        const revealKey = `${order.id}-${index}`;
+                                        const isRevealed = Boolean(
+                                          revealed[revealKey],
+                                        );
+                                        return (
+                                          <div
+                                            key={revealKey}
+                                            className="flex items-center gap-2"
+                                          >
+                                            <code className="min-w-0 rounded-md border border-border bg-surface-muted px-2 py-1 font-mono text-xs break-all text-foreground">
+                                              {isRevealed
+                                                ? code
+                                                : maskCode(code)}
+                                            </code>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                setRevealed((current) => ({
+                                                  ...current,
+                                                  [revealKey]:
+                                                    !current[revealKey],
+                                                }))
+                                              }
+                                              title={
+                                                isRevealed
+                                                  ? t("orders.hideCode")
+                                                  : t("orders.showCode")
+                                              }
+                                              aria-label={
+                                                isRevealed
+                                                  ? t("orders.hideCode")
+                                                  : t("orders.showCode")
+                                              }
+                                              aria-pressed={isRevealed}
+                                              className="btn-animate grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-card/60 text-muted-foreground hover:border-foreground/20 hover:text-foreground"
+                                            >
+                                              {isRevealed ? (
+                                                <EyeOff className="size-3.5" />
+                                              ) : (
+                                                <Eye className="size-3.5" />
+                                              )}
+                                            </button>
+                                            <CopyButton value={code} showLabel />
+                                          </div>
+                                        );
+                                      })}
                                   </div>
                                 ) : order.status === "refunded" ? (
                                   <span className="text-xs text-rose-600 dark:text-rose-400">

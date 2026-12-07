@@ -26,6 +26,8 @@ python manage.py runserver
 
 Admin: `http://127.0.0.1:8000/admin/`
 
+In the Docker stack the admin is served through nginx (`NGINX_PORT`), which also serves its static files. The raw backend port (`BACKEND_PORT`) answers 404 for `/admin/` on purpose: use it for the API only.
+
 ## Frontend setup
 
 ```bash

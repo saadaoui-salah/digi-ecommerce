@@ -196,7 +196,7 @@ export type Order = {
 
 export type Transaction = {
   id: number;
-  kind: "credit" | "debit" | "refund";
+  kind: "credit" | "order" | "refund" | "referral" | "purchase";
   kind_label: string;
   amount: string;
   amount_signed: string;
@@ -268,6 +268,7 @@ export type ReferralEarning = {
   product_name: string;
   amount: string;
   percentage: string;
+  claimed_at: string | null;
   created_at: string;
 };
 

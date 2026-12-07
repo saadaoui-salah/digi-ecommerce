@@ -14,6 +14,7 @@ from .views import (
     OrderSummaryView,
     OrderTakeView,
     RegisterView,
+    ReferralClaimView,
     ReferralProgramView,
     WilayaListView,
     DairaListView,
@@ -43,6 +44,11 @@ urlpatterns = [
     path("wilayas/", WilayaListView.as_view(), name="wilaya-list"),
     path("dairas/", DairaListView.as_view(), name="daira-list"),
     path("referrals/", ReferralProgramView.as_view(), name="referral-program"),
+    path(
+        "referrals/<int:pk>/claim/",
+        ReferralClaimView.as_view(),
+        name="referral-claim",
+    ),
     path("transactions/", TransactionListCreateView.as_view(), name="transaction-list"),
     path(
         "transactions/summary/",

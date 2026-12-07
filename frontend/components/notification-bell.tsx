@@ -7,7 +7,7 @@ import { useNotificationPopup } from "@/components/notification-popup";
 import { useToast } from "@/components/toast";
 import { useSession } from "@/components/use-session";
 import { api, type Notification, type Paginated } from "@/lib/api";
-import { formatDate } from "@/lib/datetime";
+import { formatTableDate } from "@/lib/datetime";
 import { useI18n, type Locale } from "@/lib/i18n";
 
 const POLL_MS = 20000;
@@ -320,7 +320,7 @@ export function NotificationBell() {
                   </p>
                 )}
                 <p className="mt-1 text-[11px] text-muted-foreground/80">
-                  {formatDate(item.created_at, locale)}
+                  {formatTableDate(item.created_at, locale)}
                 </p>
               </div>
               );

@@ -30,16 +30,20 @@ def normalize_credential(raw):
 def split_bulk_codes(sender, instance, **kwargs):
     """Keep the first credential on the row and stash the rest for post_save.
 
-    Staff can paste several space-separated credentials into one admin input.
-    Every extra credential becomes its own PackageCode, so the normal stock
+    Staff paste several credentials into one admin input, one per line. Every
+    line after the first becomes its own PackageCode, so the normal stock
     signals run for each of them.
     """
-    tokens = [token for token in str(instance.code or "").split() if token]
-    instance._extra_codes = [
-        normalize_credential(token) for token in tokens[1:]
+    lines = [
+        line.strip()
+        for line in str(instance.code or "").splitlines()
+        if line.strip()
     ]
-    if tokens:
-        instance.code = normalize_credential(tokens[0])
+    instance._extra_codes = [
+        normalize_credential(line) for line in lines[1:]
+    ]
+    if lines:
+        instance.code = normalize_credential(lines[0])
 
 
 @receiver(post_save, sender=PackageCode)

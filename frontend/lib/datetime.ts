@@ -21,6 +21,15 @@ export function formatDate(value: string | Date, locale = "en"): string {
   });
 }
 
+/**
+ * A table cell: the date and the time of day, always on the 24-hour clock.
+ * Every table of the shop shows this — a date alone is not enough to tell
+ * two orders of the same day apart.
+ */
+export function formatTableDate(value: string | Date, locale = "en"): string {
+  return formatDateTime(value, locale);
+}
+
 /** A long date such as 12 November 2026, in Algerian time. */
 export function formatLongDate(value: string | Date, locale = "en"): string {
   return new Date(value).toLocaleDateString(dateLocale(locale), {
@@ -31,7 +40,7 @@ export function formatLongDate(value: string | Date, locale = "en"): string {
   });
 }
 
-/** A date with the time, such as 12 Nov 2026, 14:05, in Algerian time. */
+/** A date with the time, such as 12 Nov 2026, 14:05:09, in Algerian time. */
 export function formatDateTime(value: string | Date, locale = "en"): string {
   return new Date(value).toLocaleString(dateLocale(locale), {
     year: "numeric",
@@ -39,6 +48,7 @@ export function formatDateTime(value: string | Date, locale = "en"): string {
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
+    second: "2-digit",
     hour12: false,
     timeZone: TIME_ZONE,
   });

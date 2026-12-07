@@ -26,14 +26,12 @@ import {
   apiOnce,
   ApiError,
   type Order,
-  type PackageCode,
   type Package as PackageType,
   type Product,
   type ProductDetail,
 } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { couponPrice } from "@/lib/coupon";
-import { formatDate } from "@/lib/datetime";
 
 type ProductState = {
   product: ProductDetail | null;
@@ -48,7 +46,7 @@ export function ProductClient({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const { user, checkingSession, signOut, refresh } = useSession();
   const { showPopup } = useNotificationPopup();
   const [state, setState] = useState<ProductState | null>(null);
@@ -58,9 +56,9 @@ export function ProductClient({
   const [buying, setBuying] = useState(false);
   const [buyDone, setBuyDone] = useState(false);
   const [buyError, setBuyError] = useState("");
-  const [delivered, setDelivered] = useState<PackageCode[]>([]);
+  const [purchasedCodes, setPurchasedCodes] = useState<string[]>([]);
+  const [purchasedAt, setPurchasedAt] = useState<string | null>(null);
   const [purchasedOpen, setPurchasedOpen] = useState(false);
-  const [purchasedCredentials, setPurchasedCredentials] = useState("");
   const [infoOpen, setInfoOpen] = useState(false);
   const [buyerInfo, setBuyerInfo] = useState("");
   const [infoError, setInfoError] = useState("");
@@ -158,29 +156,24 @@ export function ProductClient({
         // header, sidebar and credit figures update without a page reload.
         await refresh();
 
-        // Only instant orders claim codes. A demand order is handled by staff,
-        // so there is nothing to fetch — and a failed code lookup must never
-        // turn a successful order into an error.
-        let credentials = "";
-        if (selected.type === "immediate") {
-          const claimed = await api<PackageCode[]>("/auth/codes/").catch(
-            () => [],
-          );
-          setDelivered(claimed);
-          credentials = claimed
-            .map((code) => `${code.email} : ${code.password}`)
-            .join("\n");
-        }
+        // Every code the order delivered comes back on it, one per line — a
+        // quantity of 3 is three lines. Nothing extra to fetch, and a demand
+        // order simply has none.
+        const codes = (order.code_value ?? "")
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean);
 
         if (selected.type === "immediate") {
-          // Immediate orders: centered modal, title + "code purchased" + button.
-          setPurchasedCredentials(credentials);
+          // Immediate orders: centered modal with the codes and copy buttons.
+          setPurchasedCodes(codes);
+          setPurchasedAt(order.created_at);
           setPurchasedOpen(true);
         } else {
           // Other orders keep the corner notification, never auto-dismissed.
           showPopup({
             title: t("product.orderPlaced"),
-            body: credentials || `${selected.name} · ${product.name}`,
+            body: codes.join(", ") || `${selected.name} · ${product.name}`,
             tone: "order",
             requireAction: true,
           });
@@ -303,7 +296,7 @@ export function ProductClient({
                 {t("product.errorTitle")}
               </div>
             ) : (
-              <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
+              <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_440px]">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
@@ -343,15 +336,36 @@ export function ProductClient({
                 </div>
 
                 <aside className="lg:sticky lg:top-20 lg:self-start">
-                  <div className="rounded-2xl border border-border bg-card p-5">
-                    <div className="flex items-center gap-2">
-                      <span className="grid size-8 place-items-center rounded-lg bg-sky-500/10 text-sky-600 ring-1 ring-sky-500/20 ring-inset dark:text-sky-300">
-                        <Package className="size-4" />
-                      </span>
-                      <h2 className="text-base font-medium tracking-tight text-foreground">
-                        {t("product.packages")}
-                      </h2>
-                      {product.package_groups.length > 0 && (
+                  <div className="rounded-2xl border border-border bg-card p-6">
+                    <div className="flex items-center gap-3">
+                      {/* The card is headed by the product itself: its main
+                          image and its name, not a generic package icon. */}
+                      {product.image || product.images.length > 0 ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={
+                            product.image ?? product.images[0]?.image ?? ""
+                          }
+                          alt={product.name}
+                          className="size-12 shrink-0 rounded-lg border border-border bg-surface-muted object-cover"
+                        />
+                      ) : (
+                        <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-sky-500/10 text-sky-600 ring-1 ring-sky-500/20 ring-inset dark:text-sky-300">
+                          <Package className="size-5" />
+                        </span>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[10px] font-medium tracking-[0.16em] text-muted-foreground uppercase">
+                          {t("product.packages")}
+                        </p>
+                        <h2 className="truncate text-base font-medium tracking-tight text-foreground">
+                          {product.name}
+                        </h2>
+                      </div>
+                    </div>
+
+                    {product.package_groups.length > 0 && (
+                      <div className="mt-4">
                         <StyledSelect
                           label={t("product.chooseRegion")}
                           value={
@@ -366,10 +380,10 @@ export function ProductClient({
                           onChange={(value) =>
                             handleSelectGroup(Number(value))
                           }
-                          className="ms-auto w-44 sm:w-52"
+                          className="w-full"
                         />
-                      )}
-                    </div>
+                      </div>
+                    )}
 
                     <div className="mt-4">
                       {product.package_groups.length > 0 ||
@@ -495,38 +509,45 @@ export function ProductClient({
                         </p>
                       )}
 
-                      {delivered.length > 0 && (
+                      {purchasedCodes.length > 0 && (
                         <div className="mt-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4">
                           <p className="text-[11px] font-medium tracking-[0.18em] text-emerald-700 uppercase dark:text-emerald-300">
                             {t("product.yourCode")}
                           </p>
                           <div className="mt-3 space-y-3">
-                            {delivered.map((code) => (
-                              <dl key={code.id} className="space-y-2">
-                                <div className="flex items-center justify-between gap-3">
-                                  <dt className="text-xs text-muted-foreground">
-                                    {t("product.codeEmail")}
-                                  </dt>
-                                  <dd className="flex items-center gap-2">
-                                    <span className="truncate font-mono text-xs font-medium text-foreground">
-                                      {code.email}
-                                    </span>
-                                    <CopyButton value={code.email} />
-                                  </dd>
-                                </div>
-                                <div className="flex items-center justify-between gap-3">
-                                  <dt className="text-xs text-muted-foreground">
-                                    {t("product.codePassword")}
-                                  </dt>
-                                  <dd className="flex items-center gap-2">
-                                    <span className="truncate font-mono text-xs font-medium text-foreground">
-                                      {code.password}
-                                    </span>
-                                    <CopyButton value={code.password} />
-                                  </dd>
-                                </div>
-                              </dl>
-                            ))}
+                            {purchasedCodes.map((line, index) => {
+                              const [email, ...rest] = line.split("|");
+                              const password = rest.join("|");
+                              return (
+                                <dl
+                                  key={`${email}-${index}`}
+                                  className="space-y-2"
+                                >
+                                  <div className="flex items-center justify-between gap-3">
+                                    <dt className="text-xs text-muted-foreground">
+                                      {t("product.codeEmail")}
+                                    </dt>
+                                    <dd className="flex items-center gap-2">
+                                      <span className="truncate font-mono text-xs font-medium text-foreground">
+                                        {email}
+                                      </span>
+                                      <CopyButton value={email} />
+                                    </dd>
+                                  </div>
+                                  <div className="flex items-center justify-between gap-3">
+                                    <dt className="text-xs text-muted-foreground">
+                                      {t("product.codePassword")}
+                                    </dt>
+                                    <dd className="flex items-center gap-2">
+                                      <span className="truncate font-mono text-xs font-medium text-foreground">
+                                        {password}
+                                      </span>
+                                      <CopyButton value={password} />
+                                    </dd>
+                                  </div>
+                                </dl>
+                              );
+                            })}
                           </div>
                         </div>
                       )}
@@ -635,7 +656,8 @@ export function ProductClient({
         onClose={() => setPurchasedOpen(false)}
         title={t("product.orderPlaced")}
         content={t("notifications.codePurchased")}
-        credentials={purchasedCredentials}
+        codes={purchasedCodes}
+        createdAt={purchasedAt ?? undefined}
         buttonLabel={t("notifications.ok")}
       />
 

@@ -8,8 +8,8 @@
 export function ProductCardSkeleton() {
   return (
     <div className="animate-pulse overflow-hidden rounded-2xl border border-border bg-card/60">
-      <div className="aspect-16/9 bg-muted-foreground/10" />
-      <div className="p-5">
+      <div className="aspect-4/3 bg-muted-foreground/10" />
+      <div className="p-4">
         <div className="flex items-center justify-between gap-2">
           <div className="h-2.5 w-20 rounded bg-muted-foreground/20" />
           <div className="flex items-center gap-1.5">
@@ -20,7 +20,7 @@ export function ProductCardSkeleton() {
         <div className="mt-3 h-5 w-3/5 rounded bg-muted-foreground/20" />
         <div className="mt-2 h-3 w-full rounded bg-muted-foreground/10" />
         <div className="mt-1.5 h-3 w-4/5 rounded bg-muted-foreground/10" />
-        <div className="mt-auto flex items-end justify-between gap-4 pt-6">
+        <div className="mt-auto flex items-end justify-between gap-4 pt-4">
           <div>
             <div className="h-2.5 w-10 rounded bg-muted-foreground/15" />
             <div className="mt-1.5 h-5 w-24 rounded bg-muted-foreground/20" />
@@ -34,7 +34,7 @@ export function ProductCardSkeleton() {
 
 export function ProductGridSkeleton({
   count = 6,
-  className = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3",
+  className = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
 }: {
   count?: number;
   className?: string;

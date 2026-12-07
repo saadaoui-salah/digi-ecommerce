@@ -1,7 +1,8 @@
 import Link from "next/link";
 
-const LIGHT = "/dps-logo/dps-logo-horizontal.svg";
-const DARK = "/dps-logo/dps-logo-horizontal-on-dark.svg";
+// The mark on its own — no wordmark — so the header stays compact.
+const LIGHT = "/dps-logo/dps-mark.svg";
+const DARK = "/dps-logo/dps-mark-on-dark.svg";
 
 export function Logo({
   href = "/",

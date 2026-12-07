@@ -448,9 +448,12 @@ html:has(#theme-dark:checked) {
 }
 
 /* Hero typewriter — pure CSS, one caret for both lines, looping forever.
-   The keyframes for the two lines and the caret's horizontal travel are
-   generated from the measured width of each character, so every step lands on
-   a letter boundary instead of cutting one in half. */
+   The lines alternate: line 1 types, holds and deletes, then line 2 does the
+   same, so only one of them is visible at a time. The keyframes for the two
+   lines and the caret's horizontal travel are generated from the measured
+   width of each character, so every step lands on a letter boundary instead of
+   cutting one in half. With reduced motion (or before the widths are measured)
+   both lines are shown statically instead. */
 .hero-typing {
   --caret-1: currentColor;
   --caret-2: #38bdf8;
@@ -479,6 +482,7 @@ html:has(#theme-dark:checked) {
 }
 
 .hero-line-1 {
+  color: var(--foreground);
   animation: hero-line-1 10s step-end infinite;
 }
 
@@ -500,18 +504,19 @@ html:has(#theme-dark:checked) {
     typing-caret 0.7s steps(1) infinite;
 }
 
+/* The caret sits on whichever line is currently typing (line 2 starts at 52%,
+   matching the keyframes generated in page.tsx). */
 @keyframes hero-caret-y {
   0%,
-  23.99% {
+  51.99% {
     inset-block-start: 0;
     background-color: var(--caret-1);
   }
-  24%,
-  79.99% {
+  52%,
+  99.99% {
     inset-block-start: 1.05em;
     background-color: var(--caret-2);
   }
-  80%,
   100% {
     inset-block-start: 0;
     background-color: var(--caret-1);

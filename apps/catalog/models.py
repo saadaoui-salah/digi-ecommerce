@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Min
@@ -161,10 +162,12 @@ class Product(SlugModel):
 
 
 class Promotion(models.Model):
-    """A discount on a single package.
+    """A discount on a single package or on every package of a product.
 
-    The admin fills in either a percentage or a fixed price and the other one
-    is calculated from the original package price.
+    The target is exactly one of ``package`` or ``product``: a product-wide
+    promotion applies to all the packages of that product. The admin fills in
+    either a percentage or a fixed price and the other one is calculated from
+    the original price.
     """
 
     name = models.CharField(max_length=120)
@@ -174,6 +177,14 @@ class Promotion(models.Model):
         null=True,
         blank=True,
         related_name="promotions",
+    )
+    product = models.ForeignKey(
+        "catalog.Product",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="promotions",
+        help_text="Apply the promo to every package of this product.",
     )
     percentage = models.DecimalField(
         max_digits=5,
@@ -215,7 +226,27 @@ class Promotion(models.Model):
         override = getattr(self, "_base_price", None)
         if override is not None:
             return override
-        return self.package.price if self.package_id else None
+        if self.package_id:
+            return self.package.price
+        if self.product_id:
+            # A product-wide promo has no single price: the cheapest package
+            # is the reference the admin sees.
+            return self.product.packages.filter(is_active=True).aggregate(
+                lowest=Min("price")
+            )["lowest"]
+        return None
+
+    def clean(self):
+        """The target is exactly one of package or product."""
+        super().clean()
+        if self.package_id and self.product_id:
+            raise ValidationError(
+                "Choose exactly one target: a package or a product, not both."
+            )
+        if not self.package_id and not self.product_id:
+            raise ValidationError(
+                "Choose one target: a package or a product."
+            )
 
     @property
     def is_current(self):
@@ -430,7 +461,10 @@ class PackageCode(models.Model):
         Package, on_delete=models.CASCADE, related_name="codes"
     )
     code = models.TextField(
-        help_text="Credentials in the form email|password. The admin also accepts several space-separated email:password pairs.",
+        help_text=(
+            "One code per line, each written as email:password. "
+            "Every line creates its own code."
+        ),
     )
     is_used = models.BooleanField(default=False)
     claimed_by = models.ForeignKey(

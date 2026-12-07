@@ -10,7 +10,7 @@ import { TableSkeleton } from "@/components/skeletons";
 import { useSession } from "@/components/use-session";
 import { api, type CreditSummary } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import { formatDate } from "@/lib/datetime";
+import { formatTableDate } from "@/lib/datetime";
 
 const kindStyles: Record<string, string> = {
   topup:
@@ -170,7 +170,7 @@ export function CreditsClient() {
                                 className="border-b border-border/60 transition-colors last:border-0 hover:bg-surface-muted/60"
                               >
                                 <td className="px-5 py-4 whitespace-nowrap text-muted-foreground">
-                                  {formatDate(credit.created_at, locale)}
+                                  {formatTableDate(credit.created_at, locale)}
                                 </td>
                                 <td className="px-5 py-4">
                                   <span

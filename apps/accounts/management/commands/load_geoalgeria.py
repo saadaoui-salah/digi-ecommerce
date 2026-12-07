@@ -2,7 +2,7 @@
 
 The data is committed under data/geoalgeria/ so a deployment can populate a
 fresh database without network access. Regions are deliberately not created:
-staff group wilayas into regions later from the admin.
+staff group dairas into regions later from the admin.
 
 Usage: python manage.py load_geoalgeria
 """
@@ -43,7 +43,7 @@ class Command(BaseCommand):
             for code, name in codes.items():
                 wilaya, created = Wilaya.objects.get_or_create(
                     name=name,
-                    defaults={"region": None, "is_active": True},
+                    defaults={"is_active": True},
                 )
                 wilayas[code] = wilaya
                 created_wilayas += int(created)

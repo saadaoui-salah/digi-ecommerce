@@ -193,7 +193,7 @@ export function CatalogClient({
                 ) : data === null ? (
                   <ProductGridSkeleton
                     count={6}
-                    className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                    className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
                   />
                 ) : data.results.length === 0 ? (
                   <div className="mt-10 rounded-2xl border border-dashed border-border px-5 py-14 text-center">
@@ -206,7 +206,7 @@ export function CatalogClient({
                   </div>
                 ) : (
                   <>
-                    <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                       {data.results.map((product) => (
                         <ProductCard key={product.id} product={product} />
                       ))}

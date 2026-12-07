@@ -6,7 +6,7 @@
         {% url 'admin:accounts_region_dairas' original.pk as dairas_url %}
         {% url 'admin:accounts_region_search_dairas' original.pk as search_url %}
         {% url 'admin:accounts_region_add_daira' original.pk as add_url %}
-        {% url 'admin:accounts_region_remove_wilaya' original.pk as remove_url %}
+        {% url 'admin:accounts_region_remove_daira' original.pk as remove_url %}
 
         <div class="mb-6"
              data-region-picker
@@ -32,7 +32,7 @@
         </div>
     {% else %}
         <div class="bg-base-100 mb-6 p-4 rounded-default text-font-default-light dark:bg-white/[.02] dark:text-font-default-dark">
-            {% translate "Save the region first, then search dairas to attach its wilayas." %}
+            {% translate "Save the region first, then search dairas to attach them to it." %}
         </div>
     {% endif %}
 {% endblock %}
@@ -122,11 +122,11 @@
                         var perPage = parseInt(fragment.getAttribute("data-per-page"), 10) || 5;
                         initLoadMore(fragment, perPage);
                         fragment.addEventListener("click", function (event) {
-                            var remove = event.target.closest("[data-remove-wilaya]");
+                            var remove = event.target.closest("[data-remove-daira]");
                             if (!remove) return;
                             event.preventDefault();
                             remove.disabled = true;
-                            post(removeUrl, { wilaya_id: remove.getAttribute("data-remove-wilaya") })
+                            post(removeUrl, { daira_id: remove.getAttribute("data-remove-daira") })
                                 .then(loadDairas)
                                 .catch(function () { remove.disabled = false; });
                         });

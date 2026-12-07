@@ -156,6 +156,7 @@ class PromotionAdmin(ModelAdmin):
     list_display = (
         "name",
         "package",
+        "product",
         "percentage",
         "discounted_price",
         "base_price",
@@ -164,16 +165,22 @@ class PromotionAdmin(ModelAdmin):
         "ends_at",
     )
     list_filter = ("is_active",)
-    search_fields = ("name", "package__name", "package__product__name")
-    autocomplete_fields = ("package",)
+    search_fields = (
+        "name",
+        "package__name",
+        "package__product__name",
+        "product__name",
+    )
+    autocomplete_fields = ("package", "product")
     readonly_fields = ("base_price", "created_at", "updated_at")
     fieldsets = (
         (
             None,
             {
-                "fields": ("name", "package", "is_active"),
+                "fields": ("name", "package", "product", "is_active"),
                 "description": (
-                    "Apply the promotion to a single package."
+                    "Choose exactly one target: a package, or a product to "
+                    "apply the promo to every package of that product."
                 ),
             },
         ),
@@ -194,7 +201,7 @@ class PromotionAdmin(ModelAdmin):
         return (
             super()
             .get_queryset(request)
-            .select_related("package")
+            .select_related("package", "product")
         )
 
     @admin.display(description="Original price")
@@ -345,7 +352,7 @@ class PackageGroupAdmin(ActiveOnlyListMixin, ModelAdmin):
 
 
 class PackageCodeInlineForm(forms.ModelForm):
-    """Accept one credential or many space-separated ones in the code input."""
+    """Accept one credential per line in the code input."""
 
     code = forms.CharField(
         required=False,
@@ -353,7 +360,7 @@ class PackageCodeInlineForm(forms.ModelForm):
             attrs={
                 "rows": 25,
                 "cols": 80,
-                "placeholder": "email:password  email:password  …",
+                "placeholder": "email:password\nemail:password\n…",
                 "style": (
                     "width:100%;min-height:520px;box-sizing:border-box;"
                     "border:1px solid #94a3b8 !important;border-radius:8px;"
@@ -362,8 +369,8 @@ class PackageCodeInlineForm(forms.ModelForm):
             }
         ),
         help_text=(
-            "One or more credentials separated by spaces, "
-            "each written as email:password. Each one creates its own code."
+            "One code per line, each written as email:password. "
+            "Every line creates its own code."
         ),
     )
 
@@ -373,17 +380,22 @@ class PackageCodeInlineForm(forms.ModelForm):
 
     def clean_code(self):
         value = self.cleaned_data.get("code") or ""
-        tokens = [token for token in value.split() if token]
         cleaned = []
-        for token in tokens:
-            if ":" in token and "|" not in token:
-                token = token.replace(":", "|", 1)
-            if "|" not in token:
+        for line in value.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            if ":" in line and "|" not in line:
+                line = line.replace(":", "|", 1)
+            # Every line has to carry a real credential — an address and a
+            # password — otherwise the row would be undeliverable.
+            email, _, password = line.partition("|")
+            if not email.strip() or not password.strip():
                 raise forms.ValidationError(
                     "Write each code as email:password."
                 )
-            cleaned.append(token)
-        return " ".join(cleaned)
+            cleaned.append(f"{email.strip()}|{password.strip()}")
+        return "\n".join(cleaned)
 
 
 class PackageCodeInline(TabularInline):
