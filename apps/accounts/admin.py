@@ -14,7 +14,7 @@ from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils import timezone
 from django.core.exceptions import PermissionDenied
-from django.utils.html import format_html
+from django.utils.html import format_html, mark_safe
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.forms import AdminPasswordChangeForm
 
@@ -521,28 +521,44 @@ class OrderAdmin(ModelAdmin):
             return "—"
         if timezone.is_aware(value):
             value = timezone.localtime(value)
-        return value.strftime("%d %b %Y, %H:%M")
+        return value.strftime("%Y-%m-%d %H:%M:%S")
 
     @admin.display(description="Code")
     def code_with_toggle(self, obj):
-        if not obj.code:
+        codes = obj.codes_list
+        if not codes:
             return "—"
-        code = obj.code
-        masked = code if len(code) <= 12 else f"{code[:4]}…{code[-4:]}"
-        return format_html(
-            '<span class="order-code-wrap" data-code="{}">'
-            '<code class="order-code-mask">{}</code>'
-            '<code class="order-code-full hidden">{}</code>'
-            '<button type="button" class="order-code-toggle" title="Show or hide code" aria-label="Show or hide code">'
-            '<span class="material-symbols-outlined md-18">visibility</span></button>'
-            '<button type="button" class="copy-btn button" data-copy-code="{}" title="Copy" aria-label="Copy" style="cursor:pointer;line-height:0;padding:4px 8px">'
-            '<span class="material-symbols-outlined md-18">content_copy</span></button>'
-            "</span>",
-            code,
-            masked,
-            code,
-            code,
-        )
+
+        # A quantity of three stores three lines; each gets its own mask,
+        # reveal toggle and copy button so the column stays one row tall.
+        # The mask and the full code live on ONE <code>: the toggle swaps its
+        # text, so the full code is never a second visible node.
+        parts = []
+        for index, code in enumerate(codes):
+            masked = (
+                "•" * len(code) if len(code) <= 8 else f"{code[:4]}…{code[-4:]}"
+            )
+            label = f"code {index + 1}" if len(codes) > 1 else "code"
+            parts.append(
+                format_html(
+                    '<span class="order-code-wrap">'
+                    '<code class="order-code" data-mask="{}" data-full="{}" data-revealed="false">{}</code>'
+                    '<button type="button" class="order-code-toggle" title="Show or hide {}" aria-label="Show or hide {}" aria-pressed="false">'
+                    '<span class="material-symbols-outlined md-18">visibility</span></button>'
+                    '<button type="button" class="copy-btn button" data-copy-code="{}" title="Copy {}" aria-label="Copy {}" style="cursor:pointer;line-height:0;padding:4px 8px">'
+                    '<span class="material-symbols-outlined md-18">content_copy</span></button>'
+                    "</span>",
+                    masked,
+                    code,
+                    masked,
+                    label,
+                    label,
+                    code,
+                    label,
+                    label,
+                )
+            )
+        return format_html('<div class="order-code-list">{}</div>', mark_safe("<br>".join(parts)))
 
     @admin.display(description="Code")
     def code_masked(self, obj):
@@ -589,28 +605,28 @@ class WilayaInline(TabularInline):
 
 @admin.register(Region)
 class RegionAdmin(ModelAdmin):
-    """The regions of the country and the wilayas they hold.
+    """The regions of the country and the dairas they hold.
 
-    Wilayas are attached by picking dairas in the search box: a daira's
-    wilaya gets this region as its FK. The current members are loaded as a
-    separate HTML fragment so a region with many dairas stays fast.
+    Dairas are attached one by one in the search box: the picked daira gets
+    this region as its FK. The current members are loaded as a separate HTML
+    fragment so a region with many dairas stays fast.
     """
 
     change_form_template = "admin/accounts/region/change_form.html"
     dairas_per_page = 5
 
-    list_display = ("name", "wilayas_count", "is_active")
+    list_display = ("name", "dairas_count", "is_active")
     list_filter = ("is_active",)
     search_fields = ("name",)
 
     def get_queryset(self, request):
-        return super().get_queryset(request).annotate(wilayas_count=Count("wilayas"))
+        return super().get_queryset(request).annotate(dairas_count=Count("dairas"))
 
-    @admin.display(ordering="wilayas_count")
-    def wilayas_count(self, obj):
-        return obj.wilayas_count
+    @admin.display(ordering="dairas_count")
+    def dairas_count(self, obj):
+        return obj.dairas_count
 
-    # --- AJAX endpoints for the wilaya/daira picker ---------------------------
+    # --- AJAX endpoints for the daira picker ----------------------------------
 
     def get_urls(self):
         urls = super().get_urls()
@@ -631,9 +647,9 @@ class RegionAdmin(ModelAdmin):
                 name="accounts_region_add_daira",
             ),
             path(
-                "<int:object_id>/remove-wilaya/",
-                self.admin_site.admin_view(self.remove_wilaya),
-                name="accounts_region_remove_wilaya",
+                "<int:object_id>/remove-daira/",
+                self.admin_site.admin_view(self.remove_daira),
+                name="accounts_region_remove_daira",
             ),
         ]
         return custom + urls
@@ -649,11 +665,11 @@ class RegionAdmin(ModelAdmin):
             raise PermissionDenied
         region = self._region(request, object_id)
 
-        rows = []
-        wilayas = region.wilayas.prefetch_related("dairas").order_by("name")
-        for wilaya in wilayas:
-            for daira in wilaya.dairas.all():
-                rows.append({"wilaya": wilaya, "daira": daira})
+        # One row per daira: a region holds dairas, so adding one shows one
+        # row and removing it drops only that row.
+        rows = list(
+            region.dairas.select_related("wilaya").order_by("wilaya__name", "name")
+        )
 
         html = render_to_string(
             "admin/accounts/region/dairas_fragment.html",
@@ -685,7 +701,7 @@ class RegionAdmin(ModelAdmin):
                         "name": daira.name,
                         "wilaya_id": daira.wilaya_id,
                         "wilaya": daira.wilaya.name,
-                        "assigned": daira.wilaya.region_id == region.id,
+                        "assigned": daira.region_id == region.id,
                     }
                 )
         return JsonResponse({"results": results})
@@ -695,46 +711,44 @@ class RegionAdmin(ModelAdmin):
             raise PermissionDenied
         region = self._region(request, object_id)
         daira = get_object_or_404(Daira, pk=request.POST.get("daira_id"))
-        wilaya = daira.wilaya
 
-        already = wilaya.region_id == region.id
+        already = daira.region_id == region.id
         if not already:
-            wilaya.region = region
-            wilaya.save(update_fields=["region"])
+            daira.region = region
+            daira.save(update_fields=["region"])
 
         self.message_user(
             request,
             (
-                f"{wilaya.name} is already in {region.name}."
+                f"{daira.name} is already in {region.name}."
                 if already
-                else f"Added {wilaya.name} to {region.name}."
+                else f"Added {daira.name} to {region.name}."
             ),
             level=messages.INFO,
         )
-        return JsonResponse({"ok": True, "already": already, "wilaya": wilaya.name})
+        return JsonResponse({"ok": True, "already": already, "daira": daira.name})
 
-    def remove_wilaya(self, request, object_id):
+    def remove_daira(self, request, object_id):
         if request.method != "POST":
             raise PermissionDenied
         region = self._region(request, object_id)
-        wilaya = get_object_or_404(
-            Wilaya, pk=request.POST.get("wilaya_id"), region=region
+        daira = get_object_or_404(
+            Daira, pk=request.POST.get("daira_id"), region=region
         )
-        wilaya.region = None
-        wilaya.save(update_fields=["region"])
+        daira.region = None
+        daira.save(update_fields=["region"])
 
         self.message_user(
-            request, f"Removed {wilaya.name} from {region.name}.", level=messages.INFO
+            request, f"Removed {daira.name} from {region.name}.", level=messages.INFO
         )
         return JsonResponse({"ok": True})
 
 
 @admin.register(Wilaya)
 class WilayaAdmin(ModelAdmin):
-    list_display = ("name", "region", "dairas_count", "is_active")
-    list_filter = ("is_active", "region")
-    search_fields = ("name", "region__name")
-    autocomplete_fields = ("region",)
+    list_display = ("name", "dairas_count", "is_active")
+    list_filter = ("is_active",)
+    search_fields = ("name",)
     inlines = (DairaInline,)
 
     def get_queryset(self, request):
@@ -749,10 +763,10 @@ class WilayaAdmin(ModelAdmin):
 
 @admin.register(Daira)
 class DairaAdmin(ModelAdmin):
-    list_display = ("name", "wilaya", "is_active")
-    list_filter = ("is_active", "wilaya")
-    search_fields = ("name", "wilaya__name")
-    autocomplete_fields = ("wilaya",)
+    list_display = ("name", "wilaya", "region", "is_active")
+    list_filter = ("is_active", "wilaya", "region")
+    search_fields = ("name", "wilaya__name", "region__name")
+    autocomplete_fields = ("wilaya", "region")
 
 
 @admin.register(Coupon)
@@ -847,15 +861,36 @@ class CreditAdmin(ModelAdmin):
             {
                 "fields": ("user", "kind", "amount", "note"),
                 "description": (
-                    "Top-up and Increase add to the balance; Decrease takes it "
+                    "More credit adds to the balance; Credit payment takes it "
                     "away (never below zero). Free spend increases what the "
-                    "customer owes and leaves the balance alone. Referral is "
-                    "a record only."
+                    "customer owes and leaves the balance alone. Free spend, "
+                    "Top-up and Referral rows are written by the app itself "
+                    "and are not offered here."
                 ),
             },
         ),
-        ("Links", {"fields": ("order", "created_by", "created_at")}),
+        # order / created_by / created_at stay on the model and in the list,
+        # they are just not part of this form.
     )
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        form = super().get_form(request, obj, change=change, **kwargs)
+
+        # Free spend is written by checkout, Top-up by the grant signal and
+        # Referral by the referral program, so an admin never picks them by
+        # hand. Rows that already carry one keep it in the list, otherwise
+        # saving them would fail.
+        kind_field = form.base_fields.get("kind")
+        if kind_field is not None:
+            automatic = {CreditKind.DEBT, CreditKind.TOPUP, CreditKind.REFERRAL}
+            current = obj.kind if obj is not None else None
+            kind_field.choices = [
+                (value, label)
+                for value, label in CreditKind.choices
+                if value not in automatic or value == current
+            ]
+
+        return form
 
     def save_model(self, request, obj, form, change):
         if obj.created_by_id is None:
@@ -864,6 +899,28 @@ class CreditAdmin(ModelAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("user", "order", "created_by")
+
+
+class TransactionKindFilter(admin.SimpleListFilter):
+    """Only the two transaction kinds the staff work with by hand.
+
+    The other kinds are written by the app (an order purchase, a referral
+    payout): their rows stay in the database but are hidden from this admin.
+    """
+
+    title = "kind"
+    parameter_name = "kind"
+
+    def lookups(self, request, model_admin):
+        return (
+            (TransactionKind.ORDER, TransactionKind.ORDER.label),
+            (TransactionKind.REFUND, TransactionKind.REFUND.label),
+        )
+
+    def queryset(self, request, queryset):
+        if self.value():
+            return queryset.filter(kind=self.value())
+        return queryset
 
 
 @admin.register(Transaction)
@@ -878,7 +935,7 @@ class TransactionAdmin(ModelAdmin):
         "created_by",
         "created_at",
     )
-    list_filter = ("kind", "method")
+    list_filter = (TransactionKindFilter, "method")
     search_fields = ("user__email", "user__username", "note")
     autocomplete_fields = ("user", "created_by")
     readonly_fields = ("balance_after", "created_at")
@@ -889,17 +946,41 @@ class TransactionAdmin(ModelAdmin):
             {
                 "fields": ("user", "kind", "amount", "method", "note"),
                 "description": (
-                    "Creating a credit or refund transaction increases the "
-                    "customer balance; a debit decreases it."
+                    "Only the topup and refund kinds are handled here; the "
+                    "other kinds are written by the app."
                 ),
             },
         ),
         ("Details", {"fields": ("balance_after", "created_by", "created_at")}),
     )
 
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        form = super().get_form(request, obj, change=change, **kwargs)
+
+        # The other kinds are written by the app, so an admin never picks
+        # them by hand. Rows that already carry one keep it in the form.
+        kind_field = form.base_fields.get("kind")
+        if kind_field is not None:
+            allowed = {TransactionKind.ORDER, TransactionKind.REFUND}
+            current = obj.kind if obj is not None else None
+            kind_field.choices = [
+                (value, label)
+                for value, label in TransactionKind.choices
+                if value in allowed or value == current
+            ]
+
+        return form
+
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("user", "created_by")
+        return (
+            super()
+            .get_queryset(request)
+            .filter(kind__in=(TransactionKind.ORDER, TransactionKind.REFUND))
+            .select_related("user", "created_by")
+        )
 
     @admin.display(ordering="-created_at")
     def created_at(self, obj):
-        return obj.created_at
+        if obj.created_at is None:
+            return "—"
+        return obj.created_at.strftime("%Y-%m-%d %H:%M:%S")

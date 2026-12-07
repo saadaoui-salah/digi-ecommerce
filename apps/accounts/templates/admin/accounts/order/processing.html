@@ -38,7 +38,7 @@
               {% endif %}
             </p>
             <p class="mt-1 text-xs text-muted-foreground">
-              {{ order.user.email }} · {{ order.price }} DA · {{ order.created_at|date:"Y-m-d H:i" }}
+              {{ order.user.email }} · {{ order.price }} DA · {{ order.created_at|date:"Y-m-d H:i:s" }}
               {% if order.assigned_to %}
                 · {% blocktrans with name=order.assigned_to %}Handled by {{ name }}{% endblocktrans %}
               {% endif %}

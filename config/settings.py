@@ -40,6 +40,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # The admin is only usable through nginx, which serves its static files.
+    "config.middleware.AdminProxyMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -94,6 +96,9 @@ TIME_ZONE = "Africa/Algiers"
 # 15:10 is read back as 15:10 — not as 14:10 UTC.
 USE_TZ = False
 USE_I18N = True
+
+# Project date/time formats: 24-hour clock with seconds (config/formats).
+FORMAT_MODULE_PATH = ["config.formats"]
 
 STATIC_URL = os.getenv("STATIC_URL", "static/")
 STATIC_ROOT = BASE_DIR / "staticfiles"
@@ -163,10 +168,10 @@ UNFOLD = {
     "SITE_HEADER": "Digi Store",
     "SITE_SUBHEADER": "Digital products",
     "SITE_SYMBOL": "storefront",
-    # Branding: DPS logo pack.
+    # Branding: DPS logo pack — the mark only, without the wordmark.
     "SITE_LOGO": {
-        "light": "/static/dps-logo/dps-logo-horizontal.svg",
-        "dark": "/static/dps-logo/dps-logo-horizontal-on-dark.svg",
+        "light": "/static/dps-logo/dps-mark.svg",
+        "dark": "/static/dps-logo/dps-mark-on-dark.svg",
     },
     "SITE_ICON": {
         "light": "/static/dps-logo/dps-mark.svg",

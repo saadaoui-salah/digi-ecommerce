@@ -32,6 +32,10 @@ class InsufficientCredit(Exception):
     """The balance cannot cover the price and the customer has no free spend."""
 
 
+class AlreadyClaimed(Exception):
+    """A referral earning was already moved to the balance."""
+
+
 def coupon_for(user, product):
     """The coupon of a customer that applies to a product, if there is one.
 
@@ -49,11 +53,11 @@ def coupon_for(user, product):
 
 
 def pay_referral(order):
-    """Pay the customer who referred the buyer of an order.
+    """Record what the customer who referred the buyer earned.
 
-    They earn a percentage of the order. What they owe is paid down first;
-    what is left goes to their balance. The earning is recorded as a
-    transaction and as a credit row of its own type.
+    The earning is only recorded here — it reaches the balance when the
+    referrer moves it over from their referrals page (see
+    ``claim_referral``). Nothing is paid out on its own.
     """
     referrer = order.user.referred_by
     if referrer is None:
@@ -72,36 +76,8 @@ def pay_referral(order):
     if amount <= 0:
         return None
 
-    remaining = amount
-
-    # What the referrer owes is paid down first.
-    for debt in Credit.objects.filter(
-        user=referrer, kind=CreditKind.DEBT
-    ).order_by("created_at", "id"):
-        if remaining <= 0:
-            break
-
-        paid = min(debt.amount, remaining)
-        debt.amount -= paid
-        remaining -= paid
-
-        if debt.amount <= 0:
-            debt.delete()
-        else:
-            debt.save(update_fields=["amount"])
-
-    # What is left goes to the balance.
-    if remaining > 0:
-        Transaction.objects.create(
-            user=referrer,
-            kind=TransactionKind.REFERRAL,
-            amount=remaining,
-            method="Referral",
-            note=f"Referral from {order.user}",
-            order=order,
-        )
-
-    # The whole earning is recorded with its own type.
+    # The whole earning is recorded with its own type — a record only, it
+    # never touches the balance.
     Credit.objects.create(
         user=referrer,
         kind=CreditKind.REFERRAL,
@@ -124,12 +100,63 @@ def pay_referral(order):
         "You earned a referral bonus",
         (
             f"{order.user} placed an order — you earned {amount:.2f} DA for "
-            "bringing them in."
+            "bringing them in. Move it to your balance whenever you like."
         ),
         order=order,
     )
 
     return referral
+
+
+@db_transaction.atomic
+def claim_referral(referral, user):
+    """Move one referral earning to the balance of the customer who earned it.
+
+    What they owe is paid down first, exactly like an automatic payout used
+    to do; whatever is left lands on the balance. An earning can only be
+    moved once — the row lock is what stops a double click from paying twice.
+    """
+    locked = (
+        Referral.objects.select_for_update()
+        .filter(pk=referral.pk, referrer=user, claimed_at__isnull=True)
+        .first()
+    )
+    if locked is None:
+        raise AlreadyClaimed("This earning has already been moved.")
+
+    remaining = Decimal(locked.amount)
+
+    # What the referrer owes is paid down first.
+    for debt in Credit.objects.filter(
+        user=user, kind=CreditKind.DEBT
+    ).order_by("created_at", "id"):
+        if remaining <= 0:
+            break
+
+        paid = min(debt.amount, remaining)
+        debt.amount -= paid
+        remaining -= paid
+
+        if debt.amount <= 0:
+            debt.delete()
+        else:
+            debt.save(update_fields=["amount"])
+
+    # What is left goes to the balance.
+    if remaining > 0:
+        Transaction.objects.create(
+            user=user,
+            kind=TransactionKind.REFERRAL,
+            amount=remaining,
+            method="Referral",
+            note=f"Referral from {locked.referred}",
+            order=locked.order,
+        )
+
+    locked.claimed_at = algeria_now()
+    locked.save(update_fields=["claimed_at"])
+
+    return locked
 
 
 def notify(recipient, kind, title, body="", order=None):
@@ -154,6 +181,18 @@ def notify_admins(kind, title, body="", order=None, exclude=None):
     ]
 
 
+def order_text(order):
+    """The delivered codes of an order as one notification-friendly line.
+
+    A quantity of three stores three lines; they are joined with a comma so
+    the notification body stays a single readable sentence.
+    """
+    codes = getattr(order, "codes_list", None)
+    if codes is None:
+        return order.code or ""
+    return ", ".join(codes)
+
+
 @db_transaction.atomic
 def charge(user, order, price):
     """Pay for an order and record the whole price as credit owed.
@@ -162,21 +201,19 @@ def charge(user, order, price):
     same balance: the second one waits here until the first commits.
 
     Every purchase creates a `Credit` (debt) row and adds the full price to the
-    customer's owed balance. A customer without free spend also has their
-    spendable balance debited and must have the full price available; a free
-    spend customer keeps their balance and only owes the money.
+    customer's owed balance. A customer without free spend pays from their
+    balance and must have the full price available: that purchase is also
+    recorded as an "Order purchase" transaction, which is what takes the money
+    off the balance. A free spend customer keeps their balance and only owes
+    the money.
     """
     price = Decimal(price)
     account = User.objects.select_for_update().get(pk=user.pk)
 
-    changed = []
-    if not account.free_spend:
-        if Decimal(account.credit) < price:
-            raise InsufficientCredit("Not enough credit for this purchase.")
-        account.credit = Decimal(account.credit) - price
-        changed.append("credit")
+    if not account.free_spend and Decimal(account.credit) < price:
+        raise InsufficientCredit("Not enough credit for this purchase.")
 
-    # The purchase is recorded only as a Credit row - never a Transaction.
+    # The debt is recorded for every purchase, free spend or not.
     Credit.objects.create(
         user=account,
         kind=CreditKind.DEBT,
@@ -185,8 +222,19 @@ def charge(user, order, price):
         note=f"Order {order.pk}",
     )
     account.owed = Decimal(account.owed) + price
-    changed.append("owed")
-    account.save(update_fields=changed)
+    account.save(update_fields=["owed"])
+
+    if not account.free_spend:
+        # Buying from the balance is a credit movement: the transaction
+        # debits the balance (see Transaction.save) and shows on the ledger.
+        Transaction.objects.create(
+            user=account,
+            kind=TransactionKind.PURCHASE,
+            amount=price,
+            method="Balance",
+            note=f"Order {order.pk}",
+            order=order,
+        )
 
     account.refresh_from_db()
     user.credit = account.credit
@@ -233,7 +281,7 @@ def create_order(
             user,
             NotificationKind.ORDER_DELIVERED,
             "Your order is ready",
-            f"{product.name} — your code: {order.code}",
+            f"{product.name} — your code: {order_text(order)}",
             order=order,
         )
     else:
@@ -329,7 +377,7 @@ def change_status(order, status, admin=None, note=""):
             order.user,
             NotificationKind.ORDER_DELIVERED,
             "Your order is ready",
-            f"{order.product_name} — your code: {order.code}",
+            f"{order.product_name} — your code: {order_text(order)}",
             order=order,
         )
 

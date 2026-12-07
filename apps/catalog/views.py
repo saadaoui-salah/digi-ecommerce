@@ -157,11 +157,13 @@ class PromotionViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.AllowAny]
     pagination_class = None
     filter_backends = (DjangoFilterBackend, OrderingFilter)
-    filterset_fields = ("package",)
+    filterset_fields = ("package", "product")
     ordering_fields = ("created_at", "ends_at")
 
     def get_queryset(self):
-        return Promotion.objects.filter(is_active=True).select_related("package")
+        return Promotion.objects.filter(is_active=True).select_related(
+            "package", "product"
+        )
 
 
 class ProductViewSet(SlugLookupMixin, viewsets.ReadOnlyModelViewSet):

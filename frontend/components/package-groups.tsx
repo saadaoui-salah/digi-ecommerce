@@ -47,14 +47,14 @@ export function PackagePicker({
               disabled={!pkg.is_available}
               onClick={() => onSelectPackage(pkg)}
               className={cn(
-                "btn-animate flex w-full flex-col items-start gap-0.5 rounded-lg border border-border bg-card px-3 py-2.5 text-start text-sm text-foreground transition-colors disabled:cursor-not-allowed disabled:bg-surface-muted/60 disabled:text-muted-foreground",
+                "btn-animate flex w-full flex-col items-start gap-1 rounded-xl border border-border bg-card px-4 py-3 text-start text-sm text-foreground transition-colors disabled:cursor-not-allowed disabled:bg-surface-muted/60 disabled:text-muted-foreground",
                 selected
                   ? "bg-primary/10 font-medium shadow-lg shadow-primary/10 ring-1 ring-primary/40"
                   : "hover:bg-card/80",
               )}
             >
               <span className="truncate">{pkg.name}</span>
-              <span className="text-xs opacity-70">
+              <span className="text-[13px] opacity-70">
                 {money(pkg.price_current ?? pkg.price)}
                 {pkg.price_current !== pkg.price && (
                   <span className="line-through opacity-60">

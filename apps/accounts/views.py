@@ -28,6 +28,7 @@ from .models import (
     NotificationKind,
     Order,
     OrderStatus,
+    Referral,
     Transaction,
     TransactionKind,
     User,
@@ -50,9 +51,11 @@ from .serializers import (
     UserSerializer,
 )
 from .services import (
+    AlreadyClaimed,
     InsufficientCredit,
     assign_order,
     change_status,
+    claim_referral,
     coupon_for,
     create_order,
     notify,
@@ -255,7 +258,9 @@ class OrderListCreateView(generics.ListCreateAPIView):
                     package=package,
                     product=product,
                     group=package.group,
-                    code=codes[0].code if codes else "",
+                    # Every claimed code rides on the order, one per line, so a
+                    # quantity of 3 delivers three codes instead of one.
+                    code="\n".join(item.code for item in codes),
                     price=price,
                     quantity=quantity,
                     buyer_info=serializer.validated_data.get("buyer_info", ""),
@@ -482,7 +487,7 @@ class TransactionSummaryView(APIView):
                 Value(Decimal("0.00")),
             ),
             debited=Coalesce(
-                Sum("amount", filter=Q(kind="order")),
+                Sum("amount", filter=Q(kind__in=("order", "purchase"))),
                 Value(Decimal("0.00")),
             ),
         )
@@ -566,6 +571,36 @@ class ReferralProgramView(APIView):
     def get(self, request):
         serializer = ReferralProgramSerializer(request.user)
         return Response(serializer.data)
+
+
+class ReferralClaimView(APIView):
+    """Move one referral earning to the balance of the customer who earned it.
+
+    An earning sits on the referrals page until its owner asks for it; a
+    second attempt on the same earning is refused.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        referral = get_object_or_404(Referral, pk=pk, referrer=request.user)
+
+        try:
+            with db_transaction.atomic():
+                claim_referral(referral, request.user)
+        except AlreadyClaimed:
+            return Response(
+                {"detail": "This earning has already been moved."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        request.user.refresh_from_db()
+        return Response(
+            {
+                "detail": "Moved to your balance.",
+                "balance": f"{request.user.credit:.2f}",
+            }
+        )
 
 
 class ChangePasswordView(APIView):

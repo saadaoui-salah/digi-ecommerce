@@ -107,56 +107,67 @@ function buildTypingKeyframes(first: number[], second: number[]): string {
   const full1 = last(first);
   const full2 = last(second);
 
+  // One line at a time: line 1 types, holds and deletes, then line 2 does the
+  // same. The two windows never overlap, so only one hero line is visible.
+  const line1TypeEnd = 13;
+  const line1HoldEnd = 40;
+  const line1DeleteEnd = 52;
+  const line2TypeEnd = 65;
+  const line2HoldEnd = 92;
+
   const line1 = ["0% { width: 0px; }"];
   first.forEach((width, index) => {
-    line1.push(`${pct((14 * (index + 1)) / first.length)} { width: ${px(width)}; }`);
+    line1.push(
+      `${pct((line1TypeEnd * (index + 1)) / first.length)} { width: ${px(width)}; }`,
+    );
   });
-  line1.push(`79.99% { width: ${px(full1)}; }`);
+  line1.push(`${pct(line1HoldEnd - 0.01)} { width: ${px(full1)}; }`);
   for (let i = 1; i <= first.length; i += 1) {
     line1.push(
-      `${pct(80 + (15 * i) / first.length)} { width: ${px(first[first.length - i])}; }`,
+      `${pct(line1HoldEnd + ((line1DeleteEnd - line1HoldEnd) * i) / first.length)} { width: ${px(first[first.length - i])}; }`,
     );
   }
-  line1.push("100% { width: 0px; }");
+  line1.push(`${pct(line1DeleteEnd)}, 100% { width: 0px; }`);
 
-  const line2 = ["0% { width: 0px; }", "23.99% { width: 0px; }"];
+  const line2 = [
+    "0% { width: 0px; }",
+    `${pct(line1DeleteEnd - 0.01)} { width: 0px; }`,
+  ];
   second.forEach((width, index) => {
     line2.push(
-      `${pct(24 + (14 * (index + 1)) / second.length)} { width: ${px(width)}; }`,
+      `${pct(line1DeleteEnd + ((line2TypeEnd - line1DeleteEnd) * (index + 1)) / second.length)} { width: ${px(width)}; }`,
     );
   });
-  line2.push(`64.99% { width: ${px(full2)}; }`);
+  line2.push(`${pct(line2HoldEnd - 0.01)} { width: ${px(full2)}; }`);
   for (let i = 1; i <= second.length; i += 1) {
     line2.push(
-      `${pct(65 + (15 * i) / second.length)} { width: ${px(second[second.length - i])}; }`,
+      `${pct(line2HoldEnd + ((100 - line2HoldEnd) * i) / second.length)} { width: ${px(second[second.length - i])}; }`,
     );
   }
-  line2.push("80%, 100% { width: 0px; }");
+  line2.push("100% { width: 0px; }");
 
   const caret = ["0% { inset-inline-start: 0px; }"];
   first.forEach((width, index) => {
     caret.push(
-      `${pct((14 * (index + 1)) / first.length)} { inset-inline-start: ${px(width)}; }`,
+      `${pct((line1TypeEnd * (index + 1)) / first.length)} { inset-inline-start: ${px(width)}; }`,
     );
   });
-  caret.push(`23.99% { inset-inline-start: ${px(full1)}; }`);
-  caret.push("24% { inset-inline-start: 0px; }");
-  second.forEach((width, index) => {
-    caret.push(
-      `${pct(24 + (14 * (index + 1)) / second.length)} { inset-inline-start: ${px(width)}; }`,
-    );
-  });
-  caret.push(`64.99% { inset-inline-start: ${px(full2)}; }`);
-  for (let i = 1; i <= second.length; i += 1) {
-    caret.push(
-      `${pct(65 + (15 * i) / second.length)} { inset-inline-start: ${px(second[second.length - i])}; }`,
-    );
-  }
-  caret.push(`79.99% { inset-inline-start: 0px; }`);
-  caret.push(`80% { inset-inline-start: ${px(full1)}; }`);
+  caret.push(`${pct(line1HoldEnd - 0.01)} { inset-inline-start: ${px(full1)}; }`);
   for (let i = 1; i <= first.length; i += 1) {
     caret.push(
-      `${pct(80 + (15 * i) / first.length)} { inset-inline-start: ${px(first[first.length - i])}; }`,
+      `${pct(line1HoldEnd + ((line1DeleteEnd - line1HoldEnd) * i) / first.length)} { inset-inline-start: ${px(first[first.length - i])}; }`,
+    );
+  }
+  caret.push(`${pct(line1DeleteEnd)} { inset-inline-start: 0px; }`);
+  second.forEach((width, index) => {
+    caret.push(
+      `${pct(line1DeleteEnd + ((line2TypeEnd - line1DeleteEnd) * (index + 1)) / second.length)} { inset-inline-start: ${px(width)}; }`,
+    );
+  });
+  caret.push(`${pct(line2HoldEnd - 0.01)} { inset-inline-start: ${px(full2)}; }`);
+  for (let i = 1; i <= second.length; i += 1) {
+    caret.push(
+      `${pct(line2HoldEnd + ((100 - line2HoldEnd) * i) / second.length)} { inset-inline-start: ${px(second[second.length - i])}; }`,
     );
   }
   caret.push("100% { inset-inline-start: 0px; }");
@@ -208,14 +219,23 @@ export default function HomePage() {
   const [catalog, setCatalog] = useState<CatalogState | null>(null);
   const [deals, setDeals] = useState<DealsState | null>(null);
 
+  // Guests are cached under 0, signed-in visitors under their user id, so
+  // switching accounts still refetches. Nothing is trusted until the session
+  // check finishes, otherwise a guest fetch could race the real user.
+  const viewerId = user?.id ?? 0;
   const catalogForUser =
-    user && catalog?.userId === user.id ? catalog : null;
+    !checkingSession && catalog?.userId === viewerId ? catalog : null;
   const categories = catalogForUser?.categories ?? [];
-  const catalogLoading = Boolean(user) && catalogForUser === null;
+  const catalogLoading = catalogForUser === null;
   const catalogError = catalogForUser?.status === "error";
 
-  const dealsForUser = user && deals?.userId === user.id ? deals : null;
+  const dealsForUser =
+    !checkingSession && deals?.userId === viewerId ? deals : null;
   const dealProducts = dealsForUser?.products ?? [];
+  const dealsLoading = dealsForUser === null;
+  // Guests can browse deals; a signed-in account that is not approved yet
+  // still sees the pending-approval notice instead.
+  const canBrowseDeals = !checkingSession && (!user || user.is_approved);
 
   const handleSignOut = useCallback(async () => {
     setCatalog(null);
@@ -224,14 +244,15 @@ export default function HomePage() {
   }, [signOut]);
 
   useEffect(() => {
-    if (!user) return;
+    if (checkingSession) return;
+    const ownerId = user?.id ?? 0;
     let cancelled = false;
 
     api<Paginated<Category>>("/categories/")
       .then((categoryData) => {
         if (!cancelled) {
           setCatalog({
-            userId: user.id,
+            userId: ownerId,
             status: "ready",
             categories: categoryData.results,
           });
@@ -240,7 +261,7 @@ export default function HomePage() {
       .catch(() => {
         if (!cancelled) {
           setCatalog({
-            userId: user.id,
+            userId: ownerId,
             status: "error",
             categories: [],
           });
@@ -251,7 +272,7 @@ export default function HomePage() {
       .then((dealsData) => {
         if (!cancelled) {
           setDeals({
-            userId: user.id,
+            userId: ownerId,
             status: "ready",
             products: dealsData.results,
           });
@@ -259,14 +280,14 @@ export default function HomePage() {
       })
       .catch(() => {
         if (!cancelled) {
-          setDeals({ userId: user.id, status: "error", products: [] });
+          setDeals({ userId: ownerId, status: "error", products: [] });
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, checkingSession]);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -278,7 +299,7 @@ export default function HomePage() {
           <div className="bg-grid pointer-events-none absolute inset-0" />
           <div className="pointer-events-none absolute -top-40 left-1/2 h-96 w-[46rem] -translate-x-1/2 rounded-full bg-sky-500/10 blur-[120px] dark:bg-sky-600/20" />
 
-          <div className="relative mx-auto grid w-full max-w-6xl items-center gap-14 px-5 py-20 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:py-28">
+          <div className="relative mx-auto grid w-full max-w-6xl items-center gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,36rem)] lg:gap-12 lg:px-12 lg:py-28 xl:px-20">
             <div>
               <span className="inline-flex items-center gap-2 rounded-lg border border-border bg-card/70 px-3 py-1.5 text-xs text-muted-foreground">
                 <span className="size-1.5 rounded-full bg-emerald-500" />
@@ -287,7 +308,7 @@ export default function HomePage() {
 
               <h1
                 ref={headingRef}
-                className="hero-typing mt-6 max-w-2xl font-heading text-4xl leading-[1.05] font-semibold tracking-tight text-foreground sm:text-5xl lg:text-6xl"
+                className="hero-typing mt-6 max-w-3xl font-heading text-4xl leading-[1.05] font-semibold tracking-tight text-foreground sm:text-5xl lg:text-6xl xl:max-w-5xl"
               >
                 <span ref={line1Ref} className="hero-line hero-line-1">
                   {title1}
@@ -301,7 +322,7 @@ export default function HomePage() {
                 <span className="hero-caret" aria-hidden="true" />
               </h1>
 
-              <p className="mt-6 max-w-xl text-base leading-7 text-muted-foreground">
+              <p className="mt-6 max-w-2xl text-base leading-7 text-muted-foreground xl:max-w-[46rem]">
                 {t("home.copy")}
               </p>
 
@@ -342,7 +363,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="relative mx-auto w-full max-w-6xl px-5 sm:px-8">
+          <div className="relative mx-auto w-full max-w-6xl px-5 sm:px-8 lg:px-12 xl:px-20">
             <dl className="grid grid-cols-1 divide-y divide-border border-t border-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
               {highlights.map(({ icon: Icon, title, copy }, index) => (
                 <div
@@ -445,7 +466,7 @@ export default function HomePage() {
                       ? t("home.welcomeBack", {
                           name: user.first_name || user.username,
                         })
-                      : t("home.membersCopy")}
+                      : t("home.guestCopy")}
                 </p>
               </div>
 
@@ -464,40 +485,9 @@ export default function HomePage() {
               )}
             </div>
 
-            {!user ? (
-              <div className="relative mt-10 overflow-hidden rounded-3xl border border-border bg-card px-6 py-14 sm:px-12">
-                <div className="pointer-events-none absolute -top-24 left-1/2 size-72 -translate-x-1/2 rounded-full bg-sky-500/10 blur-3xl dark:bg-sky-600/20" />
-                <div className="relative mx-auto max-w-lg text-center">
-                  <div className="mx-auto grid size-12 place-items-center rounded-xl border border-border bg-surface-muted text-sky-600 dark:text-sky-300">
-                    <LockKeyhole className="size-5" />
-                  </div>
-                  <h3 className="mt-6 text-2xl font-semibold tracking-tight text-foreground">
-                    {t("home.lockedTitle")}
-                  </h3>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                    {t("home.lockedCopy")}
-                  </p>
-                  <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-                    <Link
-                      href="/auth"
-                      className="btn-animate group/btn inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-                    >
-                      {t("home.signInCta")}
-                      <ArrowRight className="size-3.5 transition-transform duration-200 group-hover/btn:translate-x-0.5 rtl:rotate-180 rtl:group-hover/btn:-translate-x-0.5" />
-                    </Link>
-                    <Link
-                      href="/auth"
-                      className="btn-animate inline-flex h-10 items-center justify-center rounded-lg border border-border px-5 text-sm font-medium text-foreground hover:border-foreground/25 hover:bg-surface-muted"
-                    >
-                      {t("home.createAccountCta")}
-                    </Link>
-                  </div>
-                  <p className="mt-5 text-xs text-muted-foreground">
-                    {t("home.freeJoinNoCard")}
-                  </p>
-                </div>
-              </div>
-            ) : !user.is_approved ? (
+            {checkingSession ? (
+              <CategoryRailSkeleton className="mt-9" count={9} />
+            ) : user && !user.is_approved ? (
               <div className="mt-10">
                 <PendingApproval />
               </div>
@@ -508,12 +498,40 @@ export default function HomePage() {
                 {t("home.catalogError")}
               </div>
             ) : (
-              <CategoryRail categories={categories} className="mt-9" />
+              <>
+                <CategoryRail categories={categories} className="mt-9" />
+
+                {/* Browsing is public; only buying needs an account, so the
+                    locked treatment is a CTA next to the catalog, not a wall
+                    in front of it. */}
+                {!user && (
+                  <div className="mt-6 flex flex-col gap-3 rounded-xl border border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <LockKeyhole className="size-4 shrink-0 text-sky-600 dark:text-sky-300" />
+                      {t("home.guestCtaCopy")}
+                    </p>
+                    <div className="flex shrink-0 gap-2">
+                      <Link
+                        href="/auth"
+                        className="btn-animate inline-flex h-9 items-center justify-center rounded-lg border border-border px-4 text-sm font-medium text-foreground hover:border-foreground/25 hover:bg-surface-muted"
+                      >
+                        {t("home.signInCta")}
+                      </Link>
+                      <Link
+                        href="/auth"
+                        className="btn-animate inline-flex h-9 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+                      >
+                        {t("home.createAccountCta")}
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </section>
 
-        {user && user.is_approved && dealsForUser === null && (
+        {canBrowseDeals && dealsLoading && (
           <section className="border-t border-border">
             <div className="mx-auto w-full max-w-6xl px-5 py-16 sm:px-8 lg:py-20">
               <ProductGridSkeleton
@@ -524,7 +542,7 @@ export default function HomePage() {
           </section>
         )}
 
-        {user && user.is_approved && dealProducts.length > 0 && (
+        {canBrowseDeals && dealProducts.length > 0 && (
           <section className="border-t border-border">
             <div className="mx-auto w-full max-w-6xl px-5 py-16 sm:px-8 lg:py-20">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">

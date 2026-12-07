@@ -177,6 +177,7 @@ class ReferralSerializer(serializers.ModelSerializer):
             "product_name",
             "amount",
             "percentage",
+            "claimed_at",
             "created_at",
         )
         read_only_fields = fields

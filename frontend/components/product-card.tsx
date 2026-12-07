@@ -24,7 +24,7 @@ export function ProductCard({ product }: { product: Product }) {
     <article className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition duration-200 hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-lg hover:shadow-foreground/5">
       <Link
         href={`/products/${product.slug}`}
-        className="relative block aspect-16/9 overflow-hidden bg-surface-muted"
+        className="relative block aspect-4/3 overflow-hidden bg-surface-muted"
       >
         {product.image ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -44,7 +44,7 @@ export function ProductCard({ product }: { product: Product }) {
           </span>
         )}
       </Link>
-      <div className="flex flex-1 flex-col p-5">
+      <div className="flex flex-1 flex-col p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href={`/categories/${product.category_slug}`}
@@ -70,23 +70,23 @@ export function ProductCard({ product }: { product: Product }) {
 
         <Link
           href={`/products/${product.slug}`}
-          className="mt-3 inline-flex items-center gap-1.5 text-lg font-medium tracking-tight text-foreground transition-colors hover:text-sky-600 dark:hover:text-sky-300"
+          className="mt-2 inline-flex items-center gap-1.5 text-base font-medium tracking-tight text-foreground transition-colors hover:text-sky-600 dark:hover:text-sky-300"
         >
           {product.name}
           <ArrowRight className="size-4 shrink-0 -translate-x-0.5 opacity-0 transition duration-200 group-hover:translate-x-0 group-hover:opacity-100 rtl:rotate-180" />
         </Link>
-        <p className="mt-1.5 line-clamp-2 text-sm leading-6 text-muted-foreground">
+        <p className="mt-1 line-clamp-2 text-sm leading-5 text-muted-foreground">
           {product.short_description || t("home.fallbackDescription")}
         </p>
 
-        <div className="mt-auto flex items-end justify-between gap-4 pt-6">
+        <div className="mt-auto flex items-end justify-between gap-3 pt-4">
           <div>
             <p className="text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
               {t("home.from")}
             </p>
             {hasDiscount ? (
               <p className="mt-0.5 flex flex-wrap items-baseline gap-2">
-                <span className="text-xl font-semibold tracking-tight text-foreground">
+                <span className="text-lg font-semibold tracking-tight text-foreground">
                   {money(product.price_current)}
                 </span>
                 <span className="text-sm text-muted-foreground line-through">
@@ -94,7 +94,7 @@ export function ProductCard({ product }: { product: Product }) {
                 </span>
               </p>
             ) : (
-              <p className="mt-0.5 text-xl font-semibold tracking-tight text-foreground">
+              <p className="mt-0.5 text-lg font-semibold tracking-tight text-foreground">
                 {money(product.price_current ?? product.price_from)}
               </p>
             )}
@@ -102,7 +102,7 @@ export function ProductCard({ product }: { product: Product }) {
           <Link
             href={`/products/${product.slug}`}
             title={t("home.viewProduct")}
-            className="btn-animate group/btn inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-4 text-sm font-medium text-foreground transition-colors hover:border-foreground/25 hover:bg-surface-muted"
+            className="btn-animate group/btn inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium text-foreground transition-colors hover:border-foreground/25 hover:bg-surface-muted"
           >
             {t("home.viewProduct")}
             <ArrowRight className="size-3.5 transition-transform duration-200 group-hover/btn:translate-x-0.5 rtl:rotate-180 rtl:group-hover/btn:-translate-x-0.5" />

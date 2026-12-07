@@ -59,6 +59,7 @@ class PromotionSerializer(serializers.ModelSerializer):
             "id",
             "name",
             "package",
+            "product",
             "percentage",
             "discounted_price",
             "base_price",
@@ -118,7 +119,10 @@ class PackageSerializer(serializers.ModelSerializer):
         )
 
     def get_price_current(self, obj):
-        promotion = current_promotions([obj.pk]).get(obj.pk)
+        promotions = self.context.get("promotion_for_package")
+        if promotions is None:
+            promotions = current_promotions([obj.pk])
+        promotion = promotions.get(obj.pk)
         price = obj.price if promotion is None else promotion.price_for(obj.price)
         return f"{Decimal(price):.2f}"
 
@@ -212,7 +216,8 @@ class ProductSerializer(serializers.ModelSerializer):
         )
 
     def _promotion(self, obj):
-        # Promotions are per package; a product shows its first package's promo.
+        # A promo targets a package or a whole product; a product-wide one
+        # reaches every package, so the first promoted package represents it.
         package_ids = [pkg.pk for pkg in obj.packages.all()]
         if not package_ids:
             return None

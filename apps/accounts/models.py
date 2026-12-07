@@ -12,9 +12,10 @@ from apps.core.time import now as algeria_now
 
 class TransactionKind(models.TextChoices):
     ORDER = "order", "Topup"
-    CREDIT = "credit", "Credit purchased"
+    CREDIT = "credit", "Deposit"
     REFUND = "refund", "Refund"
     REFERRAL = "referral", "Referral"
+    PURCHASE = "purchase", "Order purchase"
 
 
 class OrderStatus(models.TextChoices):
@@ -38,8 +39,8 @@ class NotificationKind(models.TextChoices):
 class Region(models.Model):
     """A region of the country.
 
-    It holds the wilayas, and every wilaya holds its dairas — the way the
-    country is divided.
+    It holds dairas: membership is stored on the daira, so a wilaya can be
+    split between regions instead of being attached as a whole.
     """
 
     name = models.CharField(max_length=100, unique=True)
@@ -54,42 +55,34 @@ class Region(models.Model):
 
 
 class Wilaya(models.Model):
-    """A wilaya — a state — of a region."""
+    """A wilaya — a state of the country. Its dairas carry the regions."""
 
     name = models.CharField(max_length=100)
-    # Regions are optional: staff can group wilayas into regions later from
-    # the admin instead of having to do it before importing the geo data.
-    region = models.ForeignKey(
-        Region,
-        on_delete=models.PROTECT,
-        related_name="wilayas",
-        null=True,
-        blank=True,
-    )
     is_active = models.BooleanField(default=True)
 
     class Meta:
-        ordering = ("region__name", "name")
+        ordering = ("name",)
         verbose_name_plural = "wilayas"
-        constraints = [
-            models.UniqueConstraint(
-                fields=("region", "name"), name="accounts_wilaya_unique_per_region"
-            )
-        ]
 
     def __str__(self):
-        # Regions are optional — an imported wilaya can still be ungrouped.
-        if self.region_id is None:
-            return self.name
-        return f"{self.name} — {self.region.name}"
+        return self.name
 
 
 class Daira(models.Model):
-    """A daira — a province — of a wilaya."""
+    """A daira — a province — of a wilaya, optionally grouped in a region."""
 
     name = models.CharField(max_length=100)
     wilaya = models.ForeignKey(
         Wilaya, on_delete=models.PROTECT, related_name="dairas"
+    )
+    # Regions are optional: staff can group dairas into regions later from
+    # the admin instead of having to do it before importing the geo data.
+    region = models.ForeignKey(
+        Region,
+        on_delete=models.PROTECT,
+        related_name="dairas",
+        null=True,
+        blank=True,
     )
     is_active = models.BooleanField(default=True)
 
@@ -295,9 +288,10 @@ class User(AbstractUser):
 class Transaction(models.Model):
     """A credit movement on a customer account.
 
-    Creating one with the `credit` or `refund` kind tops the customer's
-    balance up; `debit` takes credit away. The balance after the movement is
-    stored so the customer history can be read without replaying it.
+    A `credit` (deposit) or `refund` row tops the customer's balance up; an
+    `order` or `purchase` row takes credit away. The balance after the
+    movement is stored so the customer history can be read without replaying
+    it.
     """
 
     user = models.ForeignKey(
@@ -354,7 +348,7 @@ class Transaction(models.Model):
     @property
     def signed_amount(self):
         """Order purchases take credit away, everything else adds it."""
-        if self.kind == TransactionKind.ORDER:
+        if self.kind in (TransactionKind.ORDER, TransactionKind.PURCHASE):
             return -Decimal(self.amount)
         return Decimal(self.amount)
 
@@ -402,7 +396,7 @@ class Transaction(models.Model):
                     kind, amount = stored
                     previous_delta = (
                         -Decimal(amount)
-                        if kind == TransactionKind.ORDER
+                        if kind in (TransactionKind.ORDER, TransactionKind.PURCHASE)
                         else Decimal(amount)
                     )
 
@@ -426,8 +420,8 @@ class CreditKind(models.TextChoices):
     DEBT = "debt", "Free spend"
     TOPUP = "topup", "Admin top-up"
     REFERRAL = "referral", "Referral"
-    INCREASE = "increase", "Increase balance"
-    DECREASE = "decrease", "Decrease balance"
+    INCREASE = "increase", "More credit"
+    DECREASE = "decrease", "Credit payment"
 
 
 class Credit(models.Model):
@@ -662,6 +656,14 @@ class Referral(models.Model):
         decimal_places=2,
         help_text="The percentage it was, at the time of the order.",
     )
+    claimed_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text=(
+            "When the referrer moved this earning to their balance. An "
+            "earning with no date is still waiting on their referrals page."
+        ),
+    )
     created_at = models.DateTimeField(default=algeria_now)
 
     class Meta:
@@ -707,10 +709,12 @@ class Order(models.Model):
         related_name="orders",
         help_text="Sub package, e.g. the country of a grouped product.",
     )
-    code = models.CharField(
-        max_length=500,
+    code = models.TextField(
         blank=True,
-        help_text="The credentials delivered for an on-demand order.",
+        help_text=(
+            "The credentials delivered for this order — one code per line "
+            "when more than one was bought."
+        ),
     )
     # Snapshots keep the history readable when the catalog changes.
     product_name = models.CharField(max_length=200)
@@ -797,18 +801,35 @@ class Order(models.Model):
         return self.sold_price is not None
 
     @property
+    def codes_list(self):
+        """Every delivered code of the order, one entry per line.
+
+        An order of quantity 3 is stored as three lines, so a purchase of a
+        single code and a bulk purchase read the same way everywhere.
+        """
+        return [
+            line.strip()
+            for line in (self.code or "").splitlines()
+            if line.strip()
+        ]
+
+    @property
     def code_value(self):
         return self.code or ""
 
     @property
     def code_masked(self):
         """Never show a full code in the table — only its first characters."""
-        source = self.code_value or self.product_name or ""
-        return f"{source[:4].lower()}*****"
+        codes = self.codes_list
+        source = codes[0] if codes else (self.product_name or "")
+        masked = f"{source[:4].lower()}*****"
+        if len(codes) > 1:
+            masked += f" (+{len(codes) - 1})"
+        return masked
 
     @property
     def code_ready(self):
-        return bool(self.code_value)
+        return bool(self.codes_list)
 
 
 class Notification(models.Model):

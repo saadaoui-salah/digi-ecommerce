@@ -95,7 +95,7 @@ export function CharacterCarousel() {
     <section
       aria-roledescription="carousel"
       aria-label={t("home.charactersEyebrow")}
-      className="relative mx-auto w-full max-w-[29rem]"
+      className="relative mx-auto w-full max-w-[29rem] xl:max-w-[33rem]"
     >
       <div className="flex items-center justify-between gap-3 px-1">
         <span className="inline-flex items-center gap-2 text-[10px] font-medium tracking-[0.22em] text-muted-foreground uppercase">

@@ -15,7 +15,7 @@ import {
   type TransactionSummary,
 } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import { formatDate } from "@/lib/datetime";
+import { formatTableDate } from "@/lib/datetime";
 
 const PAGE_SIZE = 10;
 
@@ -25,6 +25,8 @@ const kindStyles: Record<string, string> = {
   refund:
     "bg-sky-500/10 text-sky-700 ring-1 ring-sky-500/20 ring-inset dark:text-sky-300",
   order:
+    "bg-rose-500/10 text-rose-700 ring-1 ring-rose-500/20 ring-inset dark:text-rose-300",
+  purchase:
     "bg-rose-500/10 text-rose-700 ring-1 ring-rose-500/20 ring-inset dark:text-rose-300",
 };
 
@@ -199,7 +201,7 @@ export function TransactionsClient() {
                               className="border-b border-border/60 transition-colors last:border-0 hover:bg-surface-muted/60"
                             >
                               <td className="px-5 py-4 whitespace-nowrap text-muted-foreground">
-                                {formatDate(transaction.created_at, locale)}
+                                {formatTableDate(transaction.created_at, locale)}
                               </td>
                               <td className="px-5 py-4">
                                 <span
@@ -213,7 +215,9 @@ export function TransactionsClient() {
                                       ? "transactions.kindCredit"
                                       : transaction.kind === "refund"
                                         ? "transactions.kindRefund"
-                                        : "transactions.kindOrder",
+                                        : transaction.kind === "purchase"
+                                          ? "transactions.kindPurchase"
+                                          : "transactions.kindOrder",
                                   )}
                                 </span>
                               </td>

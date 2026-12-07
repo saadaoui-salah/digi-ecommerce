@@ -31,7 +31,7 @@ export function ProductMedia({ product }: { product: ProductDetail }) {
             controls
             preload="metadata"
             poster={gallery[0] ?? undefined}
-            className="aspect-16/9 w-full bg-black object-cover"
+            className="aspect-16/9 max-h-[440px] w-full bg-black object-cover"
           >
             <source src={product.video ?? ""} />
           </video>
@@ -40,7 +40,7 @@ export function ProductMedia({ product }: { product: ProductDetail }) {
           <img
             src={gallery[hasVideo ? index - 1 : index] ?? ""}
             alt={product.name}
-            className="aspect-16/9 w-full object-cover"
+            className="aspect-16/9 max-h-[440px] w-full object-cover"
           />
         )}
       </div>

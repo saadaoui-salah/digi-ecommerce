@@ -1,7 +1,9 @@
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import Client
+from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
@@ -483,6 +485,19 @@ class TransactionApiTests(APITestCase):
         self.assertEqual(response.data["total_debited"], "250.00")
         self.assertEqual(response.data["credit_balance"], "750.00")
 
+    def test_transaction_summary_counts_order_purchases_as_debited(self):
+        self._login()
+        Transaction.objects.create(
+            user=self.user,
+            kind=TransactionKind.PURCHASE,
+            amount=Decimal("250.00"),
+        )
+
+        response = self.client.get("/api/auth/transactions/summary/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["total_debited"], "250.00")
+
     def test_customers_cannot_create_transactions(self):
         self._login()
 
@@ -718,6 +733,52 @@ class OrderApiTests(APITestCase):
         )
         self.assertTrue(
             Credit.objects.filter(user=self.user, kind=CreditKind.DEBT).exists()
+        )
+
+    def test_a_balance_purchase_is_recorded_as_an_order_purchase(self):
+        """Paying from the balance leaves a ledger entry of its own."""
+        self.user.credit = Decimal("100.00")
+        self.user.save(update_fields=["credit"])
+        PackageCode.objects.create(
+            package=self.package, code="buyer@example.com|secret-pass"
+        )
+
+        response = self.client.post(
+            "/api/auth/orders/",
+            {"package": self.package.id},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        transaction = Transaction.objects.get(
+            user=self.user, kind=TransactionKind.PURCHASE
+        )
+        self.assertEqual(transaction.amount, Decimal("25.00"))
+        self.assertEqual(transaction.order_id, response.data["id"])
+        self.assertEqual(transaction.balance_after, Decimal("75.00"))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.credit, Decimal("75.00"))
+
+    def test_a_free_spend_purchase_is_not_recorded_as_a_transaction(self):
+        """Free spend only records the debt; the balance never moves."""
+        self.user.credit = Decimal("0.00")
+        self.user.free_spend = True
+        self.user.save(update_fields=["credit", "free_spend"])
+        PackageCode.objects.create(
+            package=self.package, code="buyer@example.com|secret-pass"
+        )
+
+        response = self.client.post(
+            "/api/auth/orders/",
+            {"package": self.package.id},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertFalse(
+            Transaction.objects.filter(
+                user=self.user, kind=TransactionKind.PURCHASE
+            ).exists()
         )
 
     def test_a_promotion_charges_the_discounted_price(self):
@@ -1743,21 +1804,22 @@ class ReferralTests(APITestCase):
         account = User.objects.get(email="new@example.com")
         self.assertEqual(account.referred_by, self.referrer)
 
-    def test_a_referred_order_pays_the_referrer(self):
+    def test_a_referred_order_records_the_earning_without_paying(self):
         self.buyer.referred_by = self.referrer
         self.buyer.save(update_fields=["referred_by"])
 
         order = self._buy()
 
         self.referrer.refresh_from_db()
-        # Ten percent of the hundred of the order.
-        self.assertEqual(self.referrer.credit, Decimal("10.00"))
+        # Ten percent of the hundred of the order — recorded, not paid out.
+        self.assertEqual(self.referrer.credit, Decimal("0.00"))
 
         referral = Referral.objects.get()
         self.assertEqual(referral.referrer, self.referrer)
         self.assertEqual(referral.referred, self.buyer)
         self.assertEqual(referral.amount, Decimal("10.00"))
         self.assertEqual(referral.order, order)
+        self.assertIsNone(referral.claimed_at)
 
     def test_the_earning_is_recorded_with_its_own_type(self):
         self.buyer.referred_by = self.referrer
@@ -1765,15 +1827,68 @@ class ReferralTests(APITestCase):
 
         self._buy()
 
+        # Nothing moves until the referrer asks for it.
+        self.assertFalse(
+            Transaction.objects.filter(
+                user=self.referrer, kind=TransactionKind.REFERRAL
+            ).exists()
+        )
+
+        credit = Credit.objects.get(user=self.referrer, kind=CreditKind.REFERRAL)
+        self.assertEqual(credit.amount, Decimal("10.00"))
+
+    def test_the_earning_moves_to_the_balance_when_claimed(self):
+        self.buyer.referred_by = self.referrer
+        self.buyer.save(update_fields=["referred_by"])
+
+        self._buy()
+        self.client.force_authenticate(self.referrer)
+
+        response = self.client.post(
+            f"/api/auth/referrals/{Referral.objects.get().pk}/claim/"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.referrer.refresh_from_db()
+        self.assertEqual(self.referrer.credit, Decimal("10.00"))
+        self.assertIsNotNone(Referral.objects.get().claimed_at)
         transaction = Transaction.objects.get(
             user=self.referrer, kind=TransactionKind.REFERRAL
         )
         self.assertEqual(transaction.amount, Decimal("10.00"))
 
-        credit = Credit.objects.get(user=self.referrer, kind=CreditKind.REFERRAL)
-        self.assertEqual(credit.amount, Decimal("10.00"))
+    def test_an_earning_cannot_be_claimed_twice(self):
+        self.buyer.referred_by = self.referrer
+        self.buyer.save(update_fields=["referred_by"])
 
-    def test_the_earning_pays_the_debt_first(self):
+        self._buy()
+        referral = Referral.objects.get()
+        self.client.force_authenticate(self.referrer)
+
+        first = self.client.post(f"/api/auth/referrals/{referral.pk}/claim/")
+        second = self.client.post(f"/api/auth/referrals/{referral.pk}/claim/")
+
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertEqual(second.status_code, status.HTTP_409_CONFLICT)
+        self.referrer.refresh_from_db()
+        self.assertEqual(self.referrer.credit, Decimal("10.00"))
+
+    def test_someone_elses_earning_cannot_be_claimed(self):
+        self.buyer.referred_by = self.referrer
+        self.buyer.save(update_fields=["referred_by"])
+
+        self._buy()
+        self.client.force_authenticate(self.buyer)
+
+        response = self.client.post(
+            f"/api/auth/referrals/{Referral.objects.get().pk}/claim/"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.referrer.refresh_from_db()
+        self.assertEqual(self.referrer.credit, Decimal("0.00"))
+
+    def test_the_claim_pays_the_debt_first(self):
         Credit.objects.create(
             user=self.referrer,
             kind=CreditKind.DEBT,
@@ -1784,6 +1899,10 @@ class ReferralTests(APITestCase):
         self.buyer.save(update_fields=["referred_by"])
 
         self._buy()
+        self.client.force_authenticate(self.referrer)
+        self.client.post(
+            f"/api/auth/referrals/{Referral.objects.get().pk}/claim/"
+        )
 
         self.referrer.refresh_from_db()
         # Four of the ten went to the debt, the rest to the balance.
@@ -1828,12 +1947,12 @@ class RegionTests(APITestCase):
 
     def setUp(self):
         self.region = Region.objects.create(name="Centre")
-        self.wilaya = Wilaya.objects.create(name="Alger", region=self.region)
+        self.wilaya = Wilaya.objects.create(name="Alger")
         self.daira = Daira.objects.create(
-            name="Bab El Oued", wilaya=self.wilaya
+            name="Bab El Oued", wilaya=self.wilaya, region=self.region
         )
         self.other_daira = Daira.objects.create(
-            name="Blida", wilaya=Wilaya.objects.create(name="Blida", region=self.region)
+            name="Blida", wilaya=Wilaya.objects.create(name="Blida")
         )
 
     def _register(self, **extra):
@@ -1888,6 +2007,63 @@ class RegionTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("daira", response.data)
+
+    def _region_admin(self):
+        admin_user = User.objects.create_superuser(
+            username="region-admin",
+            email="region-admin@example.com",
+            password="pass",
+        )
+        self.client.force_login(admin_user)
+
+    def test_adding_one_daira_selects_only_that_daira(self):
+        sibling = Daira.objects.create(name="Hussein Dey", wilaya=self.wilaya)
+        other_sibling = Daira.objects.create(name="El Harrach", wilaya=self.wilaya)
+        self._region_admin()
+
+        response = self.client.post(
+            reverse("admin:accounts_region_add_daira", args=[self.region.pk]),
+            {"daira_id": sibling.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        sibling.refresh_from_db()
+        other_sibling.refresh_from_db()
+        self.assertEqual(sibling.region, self.region)
+        self.assertIsNone(other_sibling.region)
+
+    def test_removing_one_daira_keeps_its_siblings(self):
+        sibling = Daira.objects.create(
+            name="Hussein Dey", wilaya=self.wilaya, region=self.region
+        )
+        self._region_admin()
+
+        response = self.client.post(
+            reverse("admin:accounts_region_remove_daira", args=[self.region.pk]),
+            {"daira_id": sibling.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        sibling.refresh_from_db()
+        self.daira.refresh_from_db()
+        self.assertIsNone(sibling.region)
+        self.assertEqual(self.daira.region, self.region)
+
+    def test_the_fragment_lists_each_daira_on_its_own_row(self):
+        sibling = Daira.objects.create(
+            name="Hussein Dey", wilaya=self.wilaya, region=self.region
+        )
+        self._region_admin()
+
+        response = self.client.get(
+            reverse("admin:accounts_region_dairas", args=[self.region.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertEqual(html.count("data-daira-row"), 2)
+        self.assertIn(f'data-remove-daira="{self.daira.pk}"', html)
+        self.assertIn(f'data-remove-daira="{sibling.pk}"', html)
 
 
 class ConcurrentCodeTests(APITestCase):
@@ -1979,16 +2155,10 @@ class ConcurrentCodeTests(APITestCase):
 
 
 class WilayaStringTests(APITestCase):
-    def test_an_ungrouped_wilaya_renders_its_name(self):
+    def test_a_wilaya_renders_its_name(self):
         wilaya = Wilaya.objects.create(name="Alger")
 
         self.assertEqual(str(wilaya), "Alger")
-
-    def test_a_grouped_wilaya_renders_its_name_and_region(self):
-        region = Region.objects.create(name="Centre")
-        wilaya = Wilaya.objects.create(name="Alger", region=region)
-
-        self.assertEqual(str(wilaya), "Alger — Centre")
 
 
 class AdminUiTests(APITestCase):
@@ -2012,6 +2182,59 @@ class AdminUiTests(APITestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "window.location.assign(link.href)")
+
+    def test_transaction_admin_lists_only_topup_and_refund(self):
+        admin_user = User.objects.create_superuser(
+            username="admin-tx", email="admin-tx@example.com", password="pass"
+        )
+        customer = User.objects.create_user(
+            username="tx-customer", email="tx-customer@example.com", password="pass"
+        )
+        Transaction.objects.create(
+            user=customer,
+            kind=TransactionKind.REFUND,
+            amount=Decimal("5.00"),
+            method="Refunded",
+        )
+        Transaction.objects.create(
+            user=customer,
+            kind=TransactionKind.CREDIT,
+            amount=Decimal("7.00"),
+            method="Deposit",
+        )
+        Transaction.objects.create(
+            user=customer,
+            kind=TransactionKind.PURCHASE,
+            amount=Decimal("3.00"),
+            method="Balance",
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.get("/admin/accounts/transaction/")
+
+        self.assertEqual(response.status_code, 200)
+        kinds = {row.kind for row in response.context["cl"].result_list}
+        self.assertEqual(kinds, {TransactionKind.REFUND})
+
+    def test_admin_is_404_without_the_proxy_header(self):
+        # The raw backend port has no static files, so the admin is hidden
+        # there; nginx adds X-Admin-Origin to the requests it proxies.
+        with mock.patch("config.middleware.DIRECT_ACCESS_ALLOWED", False):
+            response = self.client.get("/admin/")
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_admin_answers_with_the_proxy_header(self):
+        with mock.patch("config.middleware.DIRECT_ACCESS_ALLOWED", False):
+            response = self.client.get("/admin/", headers={"X-Admin-Origin": "nginx"})
+
+        self.assertEqual(response.status_code, 302)  # the login page
+
+    def test_api_is_not_affected_by_the_admin_guard(self):
+        with mock.patch("config.middleware.DIRECT_ACCESS_ALLOWED", False):
+            response = self.client.get("/api/")
+
+        self.assertEqual(response.status_code, 200)
 
 
 class NotificationAdminTests(APITestCase):
