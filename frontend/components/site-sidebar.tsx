@@ -11,13 +11,13 @@ import {
   LayoutList,
   Receipt,
   Settings,
-  Triangle,
   Users,
   Wallet,
   X,
 } from "lucide-react";
 
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useSession } from "@/components/use-session";
 import type { User } from "@/lib/api";
@@ -75,11 +75,13 @@ export function SiteSidebar({
         data-sidebar-panel
         className="sidebar-drawer fixed inset-y-0 start-0 z-50 flex w-72 max-w-[85vw] flex-col border-e border-border bg-background shadow-2xl shadow-black/20"
       >
-        <div className="flex items-center justify-between border-b border-border px-5 py-4">
-          <span className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
-            <Triangle className="size-4 text-sky-600 dark:text-sky-300" />
-            {t("sidebar.title")}
-          </span>
+        <div className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border px-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <Logo />
+            <span className="truncate text-sm font-semibold tracking-tight text-foreground">
+              {t("sidebar.title")}
+            </span>
+          </div>
           <label
             htmlFor="sidebar-open"
             role="button"

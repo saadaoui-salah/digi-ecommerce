@@ -45,7 +45,7 @@ export function SiteHeader({
                 </label>
               </>
             )}
-            <Logo />
+            {!user && <Logo />}
           </div>
 
           <nav className="hidden items-center gap-7 text-sm font-bold text-foreground md:flex">
