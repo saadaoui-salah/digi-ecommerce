@@ -528,7 +528,8 @@ export function OrdersClient() {
                                             key={revealKey}
                                             className="flex items-center gap-2"
                                           >
-                                            <code className="min-w-0 rounded-md border border-border bg-surface-muted px-2 py-1 font-mono text-xs break-all text-foreground">
+                                            {/* Long codes scroll sideways instead of stretching the table, like the admin. */}
+                                            <code className="block max-w-[18rem] min-w-0 overflow-x-auto rounded-md border border-border bg-surface-muted px-2 py-1 font-mono text-xs whitespace-nowrap text-foreground">
                                               {isRevealed
                                                 ? code
                                                 : maskCode(code)}
