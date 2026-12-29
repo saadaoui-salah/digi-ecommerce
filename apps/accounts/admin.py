@@ -951,7 +951,6 @@ class TransactionAdmin(ModelAdmin):
                 ),
             },
         ),
-        ("Details", {"fields": ("balance_after", "created_by", "created_at")}),
     )
 
     def get_form(self, request, obj=None, change=False, **kwargs):
