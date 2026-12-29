@@ -70,14 +70,18 @@ export function PackagePicker({
                   </span>
                 )}
                 {pkg.type === "immediate" ? (
-                  pkg.codes_available !== null && (
-                    <span className="text-xs font-medium text-orange-600 dark:text-orange-400">
-                      stock: {pkg.codes_available}
+                  (pkg.codes_available ?? 0) > 0 ? (
+                    <span className="shrink-0 rounded-md bg-emerald-500 px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm ring-1 ring-emerald-400/50 ring-inset dark:text-emerald-950">
+                      {t("product.inStock", { count: pkg.codes_available ?? 0 })}
+                    </span>
+                  ) : (
+                    <span className="shrink-0 rounded-md bg-red-500 px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm ring-1 ring-red-400/50 ring-inset dark:text-red-950">
+                      {t("product.outOfStock")}
                     </span>
                   )
                 ) : (pkg.stock ?? 0) > 0 ? (
-                  <span className="text-xs font-medium text-orange-600 dark:text-orange-400">
-                    stock: {pkg.stock}
+                  <span className="shrink-0 rounded-md bg-emerald-500 px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm ring-1 ring-emerald-400/50 ring-inset dark:text-emerald-950">
+                    {t("product.inStock", { count: pkg.stock ?? 0 })}
                   </span>
                 ) : (
                   <span className="shrink-0 rounded-md bg-amber-500 px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm ring-1 ring-amber-400/50 ring-inset dark:text-amber-950">
