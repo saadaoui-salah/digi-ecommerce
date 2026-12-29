@@ -25,6 +25,7 @@ import {
   api,
   apiOnce,
   ApiError,
+  localizedProductText,
   type Order,
   type Package as PackageType,
   type Product,
@@ -46,7 +47,7 @@ export function ProductClient({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { user, checkingSession, signOut, refresh } = useSession();
   const { showPopup } = useNotificationPopup();
   const [state, setState] = useState<ProductState | null>(null);
@@ -310,9 +311,9 @@ export function ProductClient({
                   <h1 className="mt-4 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
                     {product.name}
                   </h1>
-                  {product.short_description && (
+                  {localizedProductText(product, "short_description", locale) && (
                     <p className="mt-3 max-w-2xl text-base leading-7 text-muted-foreground">
-                      {product.short_description}
+                      {localizedProductText(product, "short_description", locale)}
                     </p>
                   )}
 
@@ -323,13 +324,15 @@ export function ProductClient({
                     <ProductMedia product={product} />
                   )}
 
-                  {product.description && (
+                  {localizedProductText(product, "description", locale) && (
                     <div className="mt-8">
                       <h2 className="text-[11px] font-medium tracking-[0.22em] text-muted-foreground uppercase">
                         {t("product.about")}
                       </h2>
                       <div className="mt-3 text-sm leading-7 text-muted-foreground">
-                        <Markdown content={product.description} />
+                        <Markdown
+                          content={localizedProductText(product, "description", locale)}
+                        />
                       </div>
                     </div>
                   )}

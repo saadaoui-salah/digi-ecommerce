@@ -13,6 +13,7 @@ from .models import (
     PackageCode,
     PackageGroup,
     Product,
+    ProductImage,
     Promotion,
 )
 
@@ -415,6 +416,160 @@ class SlugTests(TestCase):
         )
         self.assertEqual(product.slug, "mega-bundle")
 
+
+class SlugAdminTests(TestCase):
+    """Slug stays hidden in admin forms while admin saves still generate it."""
+
+    def setUp(self):
+        user = get_user_model().objects.create_superuser(
+            username="slug-admin",
+            email="slug-admin@example.com",
+            password="strong-password-123",
+        )
+        self.client.force_login(user)
+
+    def test_slug_is_not_displayed_but_admin_still_generates_it(self):
+        from apps.catalog.admin import CategoryAdmin
+
+        self.assertNotIn("slug", CategoryAdmin.list_display)
+        for url in ("/admin/catalog/category/add/", "/admin/catalog/product/add/"):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn("slug", response.context["adminform"].form.fields)
+
+        category = Category.objects.create(name="Digital Art")
+        response = self.client.get("/admin/catalog/product/add/")
+        data = {
+            "name": "Admin Generated Slug",
+            "category": category.pk,
+            "is_active": "on",
+        }
+        for inline in response.context["inline_admin_formsets"]:
+            prefix = inline.formset.prefix
+            data[f"{prefix}-TOTAL_FORMS"] = str(inline.formset.total_form_count())
+            data[f"{prefix}-INITIAL_FORMS"] = str(inline.formset.initial_form_count())
+            data[f"{prefix}-MIN_NUM_FORMS"] = "0"
+            data[f"{prefix}-MAX_NUM_FORMS"] = "1000"
+
+        response = self.client.post("/admin/catalog/product/add/", data)
+        self.assertEqual(response.status_code, 302)
+        product = Product.objects.get(name="Admin Generated Slug")
+        self.assertEqual(product.slug, "admin-generated-slug")
+
+
+class MainImageTests(APITestCase):
+    """A gallery image marked as main is what cards and the detail hero show."""
+
+    def test_main_gallery_image_is_used_on_category_page(self):
+        category = Category.objects.create(name="Art")
+        product = Product.objects.create(category=category, name="Brush Pack")
+        ProductImage.objects.create(
+            product=product, image="gallery/first.jpg", sort_order=1
+        )
+        chosen = ProductImage.objects.create(
+            product=product, image="gallery/second.jpg", sort_order=2, is_main=True
+        )
+
+        self.assertEqual(product.main_image, chosen.image)
+        first = product.gallery_images.first()
+        self.assertFalse(first.is_main)
+
+        response = self.client.get(f"/api/products/?category_slug={category.slug}")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        item = next(p for p in response.data["results"] if p["id"] == product.id)
+        self.assertIn("gallery/second.jpg", item["image"])
+
+        detail = self.client.get(f"/api/products/{product.slug}/")
+        self.assertEqual(detail.status_code, status.HTTP_200_OK)
+        self.assertTrue(detail.data["images"][0]["is_main"])
+        self.assertIn("gallery/second.jpg", detail.data["images"][0]["image"])
+
+    def test_main_image_falls_back_to_product_image_then_first_gallery_image(self):
+        category = Category.objects.create(name="Art")
+        product = Product.objects.create(
+            category=category, name="Solo", image="products/solo.jpg"
+        )
+        ProductImage.objects.create(product=product, image="gallery/extra.jpg")
+
+        response = self.client.get(f"/api/products/?category_slug={category.slug}")
+        self.assertIn("products/solo.jpg", response.data["results"][0]["image"])
+
+        product.image = ""
+        product.save()
+        response = self.client.get(f"/api/products/?category_slug={category.slug}")
+        self.assertIn("gallery/extra.jpg", response.data["results"][0]["image"])
+
+
+class PackageAdminFieldsTests(TestCase):
+    """Automatically maintained fields stay out of the package admin form."""
+
+    def setUp(self):
+        user = get_user_model().objects.create_superuser(
+            username="package-admin",
+            email="package-admin@example.com",
+            password="strong-password-123",
+        )
+        self.client.force_login(user)
+
+    def test_stock_and_code_status_fields_are_hidden(self):
+        from apps.catalog.admin import (
+            PackageAdmin,
+            PackageCodeInline,
+            PackageCodeInlineForm,
+            ProductImageInline,
+        )
+
+        fields = tuple(
+            field
+            for _, options in PackageAdmin.fieldsets
+            for field in options["fields"]
+        )
+        self.assertNotIn("stock", fields)
+        self.assertIn("sort_order", fields)
+        self.assertEqual(PackageCodeInline.fields, ("code",))
+        self.assertEqual(PackageCodeInlineForm.Meta.fields, ("code",))
+        self.assertIn("is_main", ProductImageInline.fields)
+
+        response = self.client.get("/admin/catalog/package/add/")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("stock", response.context["adminform"].form.fields)
+        inline = next(
+            i for i in response.context["inline_admin_formsets"]
+            if i.opts.model is PackageCode
+        )
+        self.assertEqual(list(inline.formset.form.base_fields), ["code"])
+
+    def test_stock_is_still_calculated_when_codes_are_added_in_admin(self):
+        category = Category.objects.create(name="Codes")
+        product = Product.objects.create(category=category, name="Key Pack")
+        response = self.client.get("/admin/catalog/package/add/")
+        inline = next(
+            i for i in response.context["inline_admin_formsets"]
+            if i.opts.model is PackageCode
+        )
+        prefix = inline.formset.prefix
+        data = {
+            "product": product.pk,
+            "name": "1 Month",
+            "type": ItemType.IMMEDIATE,
+            "price": "100.00",
+            "cost": "0.00",
+            "sort_order": "0",
+            "is_active": "on",
+            f"{prefix}-TOTAL_FORMS": "1",
+            f"{prefix}-INITIAL_FORMS": "0",
+            f"{prefix}-MIN_NUM_FORMS": "0",
+            f"{prefix}-MAX_NUM_FORMS": "1000",
+            f"{prefix}-0-code": "alice:secret",
+            f"{prefix}-0-id": "",
+            f"{prefix}-0-package": "",
+        }
+        response = self.client.post("/admin/catalog/package/add/", data)
+        self.assertEqual(response.status_code, 302)
+        package = Package.objects.get(name="1 Month", product=product)
+        self.assertEqual(package.stock, 1)
+
+
 class StockTests(TestCase):
     """The stock of a package and the worth of the unsold stock."""
 
@@ -609,25 +764,24 @@ class BulkPackageCodeTests(TestCase):
             "b@example.com",
         ])
 
-    def test_inline_form_rejects_a_line_without_a_password(self):
+    def test_inline_form_accepts_any_non_empty_line(self):
         from .admin import PackageCodeInlineForm
 
-        form = PackageCodeInlineForm(data={"code": "a@example.com:pass1\nnot-a-credential"})
-        self.assertFalse(form.is_valid())
-        self.assertIn("code", form.errors)
-        self.assertIn("email:password", str(form.errors["code"]))
-
-    def test_inline_form_keeps_one_credential_per_line(self):
-        from .admin import PackageCodeInlineForm
-
-        form = PackageCodeInlineForm(
-            data={"code": "a@example.com:pass1\nb@example.com:pass2"}
-        )
+        form = PackageCodeInlineForm(data={"code": "a@example.com:pass1\nplain-code"})
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(
             form.cleaned_data["code"],
-            "a@example.com|pass1\nb@example.com|pass2",
+            "a@example.com:pass1\nplain-code",
         )
+
+    def test_inline_form_keeps_one_code_per_line(self):
+        from .admin import PackageCodeInlineForm
+
+        form = PackageCodeInlineForm(
+            data={"code": "  first-code  \n\nsecond-code\n"}
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["code"], "first-code\nsecond-code")
 
     def test_code_removal_never_breaks_the_stock_constraint(self):
         staff = get_user_model().objects.create_user(
@@ -658,4 +812,50 @@ class BulkPackageCodeTests(TestCase):
         )
         self.assertEqual(package.codes.count(), 1)
         self.assertEqual(code.email, "one@example.com")
+
+
+class ProductDescriptionTranslationTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.category = Category.objects.create(name="Games", slug="games")
+        cls.product = Product.objects.create(
+            category=cls.category,
+            name="Translated Pass",
+            slug="translated-pass",
+            short_description="Default short",
+            description="Default full",
+            short_description_en="English short",
+            short_description_fr="French short",
+            short_description_ar="Arabic short",
+            description_en="English full",
+            description_fr="French full",
+            description_ar="Arabic full",
+        )
+        Package.objects.create(
+            product=cls.product, name="Monthly", price="10.00", stock=1
+        )
+
+    def test_list_uses_language_param(self):
+        res = self.client.get("/api/products/?lang=fr")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["results"][0]["short_description"], "French short")
+
+    def test_detail_uses_language_param_and_exposes_all_fields(self):
+        res = self.client.get("/api/products/translated-pass/?lang=ar")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["short_description"], "Arabic short")
+        self.assertEqual(res.data["description"], "Arabic full")
+        self.assertEqual(res.data["description_en"], "English full")
+        self.assertEqual(res.data["description_fr"], "French full")
+        self.assertEqual(res.data["description_ar"], "Arabic full")
+
+    def test_falls_back_to_base_when_translation_is_empty(self):
+        self.product.description_fr = ""
+        self.product.save(update_fields=["description_fr"])
+        res = self.client.get("/api/products/translated-pass/?lang=fr")
+        self.assertEqual(res.data["description"], "Default full")
+
+    def test_accept_language_header_is_honoured(self):
+        res = self.client.get("/api/products/translated-pass/", HTTP_ACCEPT_LANGUAGE="fr-FR,fr;q=0.9")
+        self.assertEqual(res.data["description"], "French full")
 

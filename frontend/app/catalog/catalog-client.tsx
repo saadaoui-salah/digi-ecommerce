@@ -47,6 +47,7 @@ export function CatalogClient({
   const { t } = useI18n();
   const { user, checkingSession, signOut } = useSession();
   const [categories, setCategories] = useState<Category[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(Boolean(user));
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState<CatalogFilter>(() =>
     Number.isInteger(raw) && raw > 0 ? { kind: "category", id: raw } : { kind: "all" },
@@ -59,15 +60,25 @@ export function CatalogClient({
   const onSale = filter.kind === "promoted";
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      setCategoriesLoading(false);
+      return;
+    }
     let cancelled = false;
+    setCategoriesLoading(true);
 
     api<Paginated<Category>>("/categories/")
       .then((res) => {
-        if (!cancelled) setCategories(res.results);
+        if (!cancelled) {
+          setCategories(res.results);
+          setCategoriesLoading(false);
+        }
       })
       .catch(() => {
-        if (!cancelled) setCategories([]);
+        if (!cancelled) {
+          setCategories([]);
+          setCategoriesLoading(false);
+        }
       });
 
     return () => {
@@ -168,7 +179,7 @@ export function CatalogClient({
                       setPage(1);
                     }}
                   />
-                  {categories.length === 0
+                  {categoriesLoading
                     ? Array.from({ length: 6 }).map((_, index) => (
                         <CategoryTileSkeleton key={index} />
                       ))

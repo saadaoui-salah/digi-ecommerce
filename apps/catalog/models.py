@@ -4,7 +4,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
-from django.db.models import Min
+from django.db.models import Min, Q
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -105,6 +105,14 @@ class Product(SlugModel):
     name = models.CharField(max_length=200)
     short_description = models.CharField(max_length=255, blank=True)
     description = models.TextField(blank=True)
+    # Per-language descriptions. The base fields above remain as a fallback
+    # for rows that only have one description (and for admin search).
+    short_description_en = models.CharField(max_length=255, blank=True)
+    short_description_fr = models.CharField(max_length=255, blank=True)
+    short_description_ar = models.CharField(max_length=255, blank=True)
+    description_en = models.TextField(blank=True)
+    description_fr = models.TextField(blank=True)
+    description_ar = models.TextField(blank=True)
     image = models.ImageField(upload_to="products/", blank=True)
     video = models.FileField(
         upload_to="products/videos/",
@@ -152,6 +160,35 @@ class Product(SlugModel):
 
     def __str__(self):
         return self.name
+
+    def localized_text(self, field, locale="en"):
+        """Return the description for ``locale`` with a sensible fallback.
+
+        ``field`` is ``"short_description"`` or ``"description"``. Falls back
+        to the base field, then to English, then to any filled translation.
+        """
+        candidates = [f"{field}_{locale}", field, f"{field}_en"]
+        candidates += [f"{field}_{lang}" for lang in ("fr", "ar") if lang != locale]
+        for key in dict.fromkeys(candidates):
+            value = getattr(self, key, "")
+            if value and value.strip():
+                return value
+        return ""
+
+    @property
+    def main_image(self):
+        """The product's main image, used on cards and the detail hero.
+
+        A gallery image marked as main wins; otherwise the product's own
+        image field, then the first gallery image by sort order.
+        """
+        main = self.gallery_images.filter(is_main=True).first()
+        if main:
+            return main.image
+        if self.image:
+            return self.image
+        first = self.gallery_images.first()
+        return first.image if first else None
 
     @property
     def lowest_price(self):
@@ -300,11 +337,29 @@ class ProductImage(models.Model):
         Product, on_delete=models.CASCADE, related_name="gallery_images"
     )
     image = models.ImageField(upload_to="products/gallery/")
+    is_main = models.BooleanField(
+        default=False,
+        help_text="Use this gallery image as the product's main image.",
+    )
     sort_order = models.PositiveIntegerField(default=0)
 
     class Meta:
         ordering = ("sort_order", "id")
         verbose_name_plural = "product images"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("product",),
+                condition=Q(is_main=True),
+                name="one_main_image_per_product",
+            )
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.is_main:
+            type(self).objects.filter(
+                product=self.product, is_main=True
+            ).exclude(pk=self.pk).update(is_main=False)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.product.name} image {self.sort_order}"
@@ -453,18 +508,15 @@ class Package(models.Model):
 class PackageCode(models.Model):
     """A single deliverable code for an instant package.
 
-    The code is stored as ``email|password``. Packages can hold many codes;
-    buying an instant package claims one of them for the customer.
+    Packages can hold many codes; buying an instant package claims one of
+    them for the customer.
     """
 
     package = models.ForeignKey(
         Package, on_delete=models.CASCADE, related_name="codes"
     )
     code = models.TextField(
-        help_text=(
-            "One code per line, each written as email:password. "
-            "Every line creates its own code."
-        ),
+        help_text="One code per line. Every line creates its own code.",
     )
     is_used = models.BooleanField(default=False)
     claimed_by = models.ForeignKey(
@@ -493,13 +545,20 @@ class PackageCode(models.Model):
 
     @property
     def email(self):
-        return self.code.split("|", 1)[0].strip()
+        value = self.code
+        for sep in ("|", ":"):
+            if sep in value:
+                return value.split(sep, 1)[0].strip()
+        return value.strip()
 
     @property
     def password(self):
-        parts = self.code.split("|", 1)
-        return parts[1].strip() if len(parts) > 1 else ""
+        value = self.code
+        for sep in ("|", ":"):
+            if sep in value:
+                return value.split(sep, 1)[1].strip()
+        return ""
 
     @property
     def is_valid(self):
-        return bool(self.email and self.password)
+        return bool(self.code and self.code.strip())

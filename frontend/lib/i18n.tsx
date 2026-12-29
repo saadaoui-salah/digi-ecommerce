@@ -54,6 +54,10 @@ function getSnapshot() {
   return currentLocale;
 }
 
+export function getLocale(): Locale {
+  return currentLocale;
+}
+
 function getServerSnapshot(): Locale {
   return "en";
 }

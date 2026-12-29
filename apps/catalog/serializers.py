@@ -156,9 +156,27 @@ class PackageGroupSerializer(serializers.ModelSerializer):
         fields = ("id", "product", "name", "is_active", "sort_order", "packages")
 
 
+def request_locale(serializer):
+    """The language asked for by the client: ?lang=, then Accept-Language."""
+    request = serializer.context.get("request")
+    if request is None:
+        return "en"
+    param = getattr(request, "query_params", {}).get("lang")
+    if param in ("en", "fr", "ar"):
+        return param
+    header = request.META.get("HTTP_ACCEPT_LANGUAGE", "")
+    for part in header.split(","):
+        primary = part.split(";", 1)[0].strip().lower()[:2]
+        if primary in ("en", "fr", "ar"):
+            return primary
+    return "en"
+
+
 class ProductSerializer(serializers.ModelSerializer):
     category_name = serializers.SerializerMethodField()
     category_slug = serializers.SerializerMethodField()
+    short_description = serializers.SerializerMethodField()
+    image = serializers.SerializerMethodField()
     price_from = serializers.DecimalField(
         max_digits=10, decimal_places=2, read_only=True
     )
@@ -189,6 +207,17 @@ class ProductSerializer(serializers.ModelSerializer):
     def get_category_slug(self, obj):
         return obj.category.slug if obj.category_id else ""
 
+    def get_short_description(self, obj):
+        return obj.localized_text("short_description", request_locale(self))
+
+    def get_image(self, obj):
+        main = obj.main_image
+        if not main:
+            return None
+        url = main.url
+        request = self.context.get("request")
+        return request.build_absolute_uri(url) if request else url
+
     class Meta:
         model = Product
         fields = (
@@ -200,6 +229,9 @@ class ProductSerializer(serializers.ModelSerializer):
             "category_name",
             "category_slug",
             "short_description",
+            "short_description_en",
+            "short_description_fr",
+            "short_description_ar",
             "image",
             "video",
             "requires_info",
@@ -256,7 +288,7 @@ class ProductSerializer(serializers.ModelSerializer):
 class ProductImageSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProductImage
-        fields = ("id", "image", "sort_order")
+        fields = ("id", "image", "is_main", "sort_order")
 
 
 class CouponSerializer(serializers.Serializer):
@@ -288,15 +320,26 @@ class CouponSerializer(serializers.Serializer):
 
 
 class ProductDetailSerializer(ProductSerializer):
+    description = serializers.SerializerMethodField()
     packages = PackageSerializer(many=True, read_only=True)
     package_groups = PackageGroupSerializer(many=True, read_only=True)
-    images = ProductImageSerializer(many=True, read_only=True, source="gallery_images")
+    images = serializers.SerializerMethodField()
     related = serializers.SerializerMethodField()
     coupon = serializers.SerializerMethodField()
+
+    def get_description(self, obj):
+        return obj.localized_text("description", request_locale(self))
+
+    def get_images(self, obj):
+        gallery = obj.gallery_images.order_by("-is_main", "sort_order", "id")
+        return ProductImageSerializer(gallery, many=True, context=self.context).data
 
     class Meta(ProductSerializer.Meta):
         fields = ProductSerializer.Meta.fields + (
             "description",
+            "description_en",
+            "description_fr",
+            "description_ar",
             "images",
             "packages",
             "package_groups",

@@ -19,11 +19,8 @@ from .services import code_joined_stock, code_left_stock
 
 
 def normalize_credential(raw):
-    """Accept both ``email:password`` (admin input) and ``email|password``."""
-    token = raw.strip()
-    if ":" in token and "|" not in token:
-        token = token.replace(":", "|", 1)
-    return token
+    """Keep the code as entered, aside from trimming whitespace."""
+    return raw.strip()
 
 
 @receiver(pre_save, sender=PackageCode)

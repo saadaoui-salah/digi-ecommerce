@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, Play } from "lucide-react";
 
-import type { Product } from "@/lib/api";
+import { localizedProductText, type Product } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
 export function money(value: string | null | undefined) {
@@ -12,7 +12,7 @@ export function money(value: string | null | undefined) {
 }
 
 export function ProductCard({ product }: { product: Product }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const promotion = product.promotion;
   const hasDiscount =
     promotion !== null &&
@@ -76,7 +76,8 @@ export function ProductCard({ product }: { product: Product }) {
           <ArrowRight className="size-4 shrink-0 -translate-x-0.5 opacity-0 transition duration-200 group-hover:translate-x-0 group-hover:opacity-100 rtl:rotate-180" />
         </Link>
         <p className="mt-1 line-clamp-2 text-sm leading-5 text-muted-foreground">
-          {product.short_description || t("home.fallbackDescription")}
+          {localizedProductText(product, "short_description", locale) ||
+            t("home.fallbackDescription")}
         </p>
 
         <div className="mt-auto flex items-end justify-between gap-3 pt-4">

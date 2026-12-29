@@ -1,3 +1,5 @@
+import { getLocale } from "@/lib/i18n";
+
 export type User = {
   id: number;
   username: string;
@@ -73,6 +75,9 @@ export type Product = {
   category_name: string;
   category_slug: string;
   short_description: string;
+  short_description_en: string;
+  short_description_fr: string;
+  short_description_ar: string;
   image: string | null;
   video: string | null;
   requires_info: boolean;
@@ -127,6 +132,9 @@ export type ProductImage = {
 
 export type ProductDetail = Product & {
   description: string;
+  description_en: string;
+  description_fr: string;
+  description_ar: string;
   images: ProductImage[];
   packages: Package[];
   package_groups: PackageGroup[];
@@ -370,6 +378,24 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Pick a product description in the active language, falling back to the base
+ * field (or any other filled translation) when that language is empty.
+ */
+export function localizedProductText(
+  product: Record<string, unknown> | null | undefined,
+  field: "short_description" | "description",
+  locale: string,
+): string {
+  if (!product) return "";
+  const keys = [`${field}_${locale}`, field, `${field}_en`, `${field}_fr`, `${field}_ar`];
+  for (const key of keys) {
+    const value = product[key];
+    if (typeof value === "string" && value.trim()) return value;
+  }
+  return "";
+}
+
 export async function api<T>(
   path: string,
   init: RequestInit = {},
@@ -379,6 +405,7 @@ export async function api<T>(
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
+      "Accept-Language": getLocale(),
       ...init.headers,
     },
   });
