@@ -483,11 +483,11 @@ class TransactionSummaryView(APIView):
         transactions = Transaction.objects.filter(user=request.user)
         totals = transactions.aggregate(
             credited=Coalesce(
-                Sum("amount", filter=Q(kind__in=("credit", "refund"))),
+                Sum("amount", filter=Q(kind__in=("credit", "refund", "order"))),
                 Value(Decimal("0.00")),
             ),
             debited=Coalesce(
-                Sum("amount", filter=Q(kind__in=("order", "purchase"))),
+                Sum("amount", filter=Q(kind="purchase")),
                 Value(Decimal("0.00")),
             ),
         )

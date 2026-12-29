@@ -19,12 +19,12 @@ import { StyledSelect } from "@/components/ui/styled-select";
 import { SuccessCheck } from "@/components/success-check";
 import { OrderPurchasedDialog } from "@/components/order-purchased-dialog";
 import { useNotificationPopup } from "@/components/notification-popup";
-import { useToast } from "@/components/toast";
 import { useSession } from "@/components/use-session";
 import {
   api,
   apiOnce,
   ApiError,
+  localizedProductText,
   type Order,
   type Package as PackageType,
   type Product,
@@ -46,7 +46,7 @@ export function ProductClient({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { user, checkingSession, signOut, refresh } = useSession();
   const { showPopup } = useNotificationPopup();
   const [state, setState] = useState<ProductState | null>(null);
@@ -62,7 +62,6 @@ export function ProductClient({
   const [infoOpen, setInfoOpen] = useState(false);
   const [buyerInfo, setBuyerInfo] = useState("");
   const [infoError, setInfoError] = useState("");
-  const { notify } = useToast();
 
   useEffect(() => {
     if (!user) return;
@@ -201,7 +200,7 @@ export function ProductClient({
         setBuying(false);
       }
     },
-    [product, selected, quantity, t, notify, refresh, showPopup],
+    [product, selected, quantity, t, refresh, showPopup],
   );
 
   const handleBuy = useCallback(async () => {
@@ -310,9 +309,9 @@ export function ProductClient({
                   <h1 className="mt-4 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
                     {product.name}
                   </h1>
-                  {product.short_description && (
+                  {localizedProductText(product, "short_description", locale) && (
                     <p className="mt-3 max-w-2xl text-base leading-7 text-muted-foreground">
-                      {product.short_description}
+                      {localizedProductText(product, "short_description", locale)}
                     </p>
                   )}
 
@@ -323,13 +322,15 @@ export function ProductClient({
                     <ProductMedia product={product} />
                   )}
 
-                  {product.description && (
+                  {localizedProductText(product, "description", locale) && (
                     <div className="mt-8">
                       <h2 className="text-[11px] font-medium tracking-[0.22em] text-muted-foreground uppercase">
                         {t("product.about")}
                       </h2>
                       <div className="mt-3 text-sm leading-7 text-muted-foreground">
-                        <Markdown content={product.description} />
+                        <Markdown
+                          content={localizedProductText(product, "description", locale)}
+                        />
                       </div>
                     </div>
                   )}
@@ -421,7 +422,10 @@ export function ProductClient({
                       </label>
                       {selected ? (
                         <div className="flex items-center justify-between gap-3">
-                          <div className="min-w-0">
+                          <p className="shrink-0 text-xl font-semibold tracking-tight text-foreground">
+                            {money(selected.price_current ?? selected.price)}
+                          </p>
+                          <div className="min-w-0 text-end">
                             <p className="text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
                               {t("product.selectedPackage")}
                             </p>
@@ -429,13 +433,10 @@ export function ProductClient({
                               {selected.name}
                               {selected.group !== null &&
                                 ` · ${
-                                  product.package_groups.find((g) => g.id === selected.group)?.name ?? ""
+                                  product.package_groups.find((g) => g.id === selectedGroup)?.name ?? ""
                                 }`}
                             </p>
                           </div>
-                          <p className="shrink-0 text-xl font-semibold tracking-tight text-foreground">
-                            {money(selected.price_current ?? selected.price)}
-                          </p>
                         </div>
                       ) : (
                         <p className="text-xs text-muted-foreground">

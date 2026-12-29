@@ -46,8 +46,7 @@ export function ReferralsClient() {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
+    }, [user]);
 
   /** Move one earning to the balance — the shop pays nothing out by itself. */
   const claim = async (id: number) => {

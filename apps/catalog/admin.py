@@ -5,6 +5,7 @@ from django.contrib import admin
 from django.contrib.admin import helpers
 from django.contrib.admin.views.main import ChangeList
 from django.core.exceptions import PermissionDenied
+from django.db import models
 from django.db.models import Count, Min, Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
@@ -77,7 +78,6 @@ class ActiveOnlyListMixin:
 class CategoryAdmin(ActiveOnlyListMixin, ModelAdmin):
     list_display = (
         "name",
-        "slug",
         "parent",
         "products_count",
         "sales_count",
@@ -126,11 +126,10 @@ class PackageInline(TabularInline):
     extra = 0
     autocomplete_fields = ("group",)
     fields = (
-        "name",
         "group",
+        "name",
         "type",
         "price",
-        "stock",
         "requires_info",
         "sort_order",
         "is_active",
@@ -148,7 +147,7 @@ class PackageGroupInline(TabularInline):
 class ProductImageInline(TabularInline):
     model = ProductImage
     extra = 0
-    fields = ("image", "sort_order")
+    fields = ("image", "is_main", "sort_order")
 
 
 @admin.register(Promotion)
@@ -243,7 +242,17 @@ class ProductAdmin(ActiveOnlyListMixin, ModelAdmin):
         "created_at",
     )
     list_filter = ("is_active", "category")
-    search_fields = ("name", "short_description")
+    search_fields = (
+        "name",
+        "short_description",
+        "short_description_en",
+        "short_description_fr",
+        "short_description_ar",
+        "description",
+        "description_en",
+        "description_fr",
+        "description_ar",
+    )
     autocomplete_fields = ("category",)
     inlines = (ProductImageInline, PackageGroupInline, PackageInline)
     readonly_fields = (
@@ -253,6 +262,63 @@ class ProductAdmin(ActiveOnlyListMixin, ModelAdmin):
         "total_benefit",
         "pending_demand_orders",
     )
+    fieldsets = (
+        (
+            None,
+            {
+                "fields": ("name", "category", "image", "video", "is_active"),
+                "description": (
+                    "Optional main image. A gallery image marked as main below "
+                    "takes precedence over this one."
+                ),
+            },
+        ),
+        (
+            "Short description",
+            {
+                "fields": (
+                    "short_description_en",
+                    "short_description_fr",
+                    "short_description_ar",
+                    "short_description",
+                ),
+                "description": (
+                    "One short description per language. The last field is a "
+                    "fallback used when no translation is filled in."
+                ),
+            },
+        ),
+        (
+            "Description",
+            {
+                "fields": (
+                    "description_en",
+                    "description_fr",
+                    "description_ar",
+                    "description",
+                ),
+                "description": (
+                    "One full description per language (Markdown). The last "
+                    "field is a fallback used when no translation is filled in."
+                ),
+            },
+        ),
+        (
+            "Sales figures",
+            {
+                "fields": (
+                    "sales_count",
+                    "total_revenue",
+                    "net_profit",
+                    "total_benefit",
+                    "pending_demand_orders",
+                ),
+            },
+        ),
+    )
+    formfield_overrides = {
+        models.TextField: {"widget": forms.Textarea(attrs={"rows": 10, "cols": 80})},
+    }
 
     def get_queryset(self, request):
         return (
@@ -352,7 +418,7 @@ class PackageGroupAdmin(ActiveOnlyListMixin, ModelAdmin):
 
 
 class PackageCodeInlineForm(forms.ModelForm):
-    """Accept one credential per line in the code input."""
+    """Accept one code per line in the code input."""
 
     code = forms.CharField(
         required=False,
@@ -360,7 +426,7 @@ class PackageCodeInlineForm(forms.ModelForm):
             attrs={
                 "rows": 25,
                 "cols": 80,
-                "placeholder": "email:password\nemail:password\n…",
+                "placeholder": "One code per line",
                 "style": (
                     "width:100%;min-height:520px;box-sizing:border-box;"
                     "border:1px solid #94a3b8 !important;border-radius:8px;"
@@ -368,43 +434,26 @@ class PackageCodeInlineForm(forms.ModelForm):
                 ),
             }
         ),
-        help_text=(
-            "One code per line, each written as email:password. "
-            "Every line creates its own code."
-        ),
+        help_text="One code per line. Every line creates its own code.",
     )
 
     class Meta:
         model = PackageCode
-        fields = ("code", "is_used", "claimed_by", "claimed_at")
+        fields = ("code",)
 
     def clean_code(self):
         value = self.cleaned_data.get("code") or ""
-        cleaned = []
-        for line in value.splitlines():
-            line = line.strip()
-            if not line:
-                continue
-            if ":" in line and "|" not in line:
-                line = line.replace(":", "|", 1)
-            # Every line has to carry a real credential — an address and a
-            # password — otherwise the row would be undeliverable.
-            email, _, password = line.partition("|")
-            if not email.strip() or not password.strip():
-                raise forms.ValidationError(
-                    "Write each code as email:password."
-                )
-            cleaned.append(f"{email.strip()}|{password.strip()}")
-        return "\n".join(cleaned)
+        lines = [line.strip() for line in value.splitlines() if line.strip()]
+        return "\n".join(lines)
 
 
 class PackageCodeInline(TabularInline):
     model = PackageCode
     form = PackageCodeInlineForm
     extra = 5
-    fields = ("code", "is_used", "claimed_by", "claimed_at")
-    readonly_fields = ("claimed_at",)
-    autocomplete_fields = ("claimed_by",)
+    fields = ("code",)
+    verbose_name = "Code"
+    verbose_name_plural = "Codes"
 
 
 @admin.register(Package)
@@ -463,7 +512,7 @@ class PackageAdmin(ActiveOnlyListMixin, ModelAdmin):
         (
             "Delivery",
             {
-                "fields": ("stock", "sort_order", "is_active"),
+                "fields": ("sort_order", "is_active"),
             },
         ),
     )

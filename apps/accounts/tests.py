@@ -434,7 +434,7 @@ class TransactionApiTests(APITestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.credit, Decimal("2500.00"))
 
-    def test_creating_an_order_transaction_decreases_balance(self):
+    def test_creating_a_topup_transaction_increases_balance(self):
         self._login()
         Transaction.objects.create(
             user=self.user, kind="credit", amount=Decimal("1000.00")
@@ -448,7 +448,7 @@ class TransactionApiTests(APITestCase):
         )
 
         self.user.refresh_from_db()
-        self.assertEqual(self.user.credit, Decimal("600.00"))
+        self.assertEqual(self.user.credit, Decimal("1400.00"))
 
     def test_transactions_are_listed_for_the_owner(self):
         self._login()
@@ -475,7 +475,7 @@ class TransactionApiTests(APITestCase):
             user=self.user, kind="credit", amount=Decimal("1000.00")
         )
         Transaction.objects.create(
-            user=self.user, kind="order", amount=Decimal("250.00")
+            user=self.user, kind=TransactionKind.PURCHASE, amount=Decimal("250.00")
         )
 
         response = self.client.get("/api/auth/transactions/summary/")
@@ -882,11 +882,33 @@ class OrderApiTests(APITestCase):
         self.user.credit = Decimal("10.00")
         self.user.save(update_fields=["credit"])
         Transaction.objects.create(
-            user=self.user, kind=TransactionKind.ORDER, amount=Decimal("999.00")
+            user=self.user, kind=TransactionKind.PURCHASE, amount=Decimal("999.00")
         )
 
         self.user.refresh_from_db()
         self.assertEqual(self.user.credit, Decimal("0.00"))
+
+    def test_an_admin_topup_transaction_increases_the_balance(self):
+        """A top-up transaction added by admin increases the user's balance."""
+        self.user.credit = Decimal("5.00")
+        self.user.save(update_fields=["credit"])
+        Transaction.objects.create(
+            user=self.user, kind=TransactionKind.ORDER, amount=Decimal("40.00")
+        )
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.credit, Decimal("45.00"))
+
+    def test_a_refund_transaction_increases_the_balance(self):
+        """A refund transaction increases the user's balance."""
+        self.user.credit = Decimal("5.00")
+        self.user.save(update_fields=["credit"])
+        Transaction.objects.create(
+            user=self.user, kind=TransactionKind.REFUND, amount=Decimal("15.00")
+        )
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.credit, Decimal("20.00"))
 
     def test_an_admin_topup_credit_increases_the_balance(self):
         """Saving a top-up in the admin adds the amount — a debt row does not."""

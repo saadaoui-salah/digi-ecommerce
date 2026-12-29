@@ -171,7 +171,17 @@ class ProductViewSet(SlugLookupMixin, viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.AllowAny]
     filter_backends = (DjangoFilterBackend, SearchFilter, OrderingFilter)
     filterset_class = ProductFilter
-    search_fields = ("name", "short_description", "description")
+    search_fields = (
+        "name",
+        "short_description",
+        "description",
+        "short_description_en",
+        "short_description_fr",
+        "short_description_ar",
+        "description_en",
+        "description_fr",
+        "description_ar",
+    )
     ordering_fields = ("name", "price_from", "created_at")
 
     def base_queryset(self):

@@ -98,7 +98,7 @@ export function StyledSelect({
               className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-start transition-colors ${
                 option.value === value
                   ? "bg-surface-muted font-medium text-foreground"
-                  : "text-muted-foreground hover:bg-surface-muted hover:text-foreground"
+                  : "text-foreground hover:bg-surface-muted"
               }`}
             >
               <span className="block truncate text-sm">{option.label}</span>

@@ -67,10 +67,11 @@ export function PendingApproval() {
       <p className="mt-4 text-sm text-muted-foreground">
         {t("approval.whatsappNumberLabel")}{" "}
         <a
+          dir="ltr"
           href="https://wa.me/213794909201"
           target="_blank"
           rel="noopener noreferrer"
-          className="font-medium text-foreground underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-foreground"
+          className="inline-block font-medium text-foreground underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-foreground"
         >
           +213 794 90 92 01
         </a>
