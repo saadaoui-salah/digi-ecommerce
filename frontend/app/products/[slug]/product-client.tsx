@@ -424,7 +424,10 @@ export function ProductClient({
                       </label>
                       {selected ? (
                         <div className="flex items-center justify-between gap-3">
-                          <div className="min-w-0">
+                          <p className="shrink-0 text-xl font-semibold tracking-tight text-foreground">
+                            {money(selected.price_current ?? selected.price)}
+                          </p>
+                          <div className="min-w-0 text-end">
                             <p className="text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
                               {t("product.selectedPackage")}
                             </p>
@@ -432,13 +435,10 @@ export function ProductClient({
                               {selected.name}
                               {selected.group !== null &&
                                 ` · ${
-                                  product.package_groups.find((g) => g.id === selected.group)?.name ?? ""
+                                  product.package_groups.find((g) => g.id === selectedGroup)?.name ?? ""
                                 }`}
                             </p>
                           </div>
-                          <p className="shrink-0 text-xl font-semibold tracking-tight text-foreground">
-                            {money(selected.price_current ?? selected.price)}
-                          </p>
                         </div>
                       ) : (
                         <p className="text-xs text-muted-foreground">
