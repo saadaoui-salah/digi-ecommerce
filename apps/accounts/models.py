@@ -348,7 +348,7 @@ class Transaction(models.Model):
     @property
     def signed_amount(self):
         """Order purchases take credit away, everything else adds it."""
-        if self.kind in (TransactionKind.ORDER, TransactionKind.PURCHASE):
+        if self.kind == TransactionKind.PURCHASE:
             return -Decimal(self.amount)
         return Decimal(self.amount)
 
@@ -396,7 +396,7 @@ class Transaction(models.Model):
                     kind, amount = stored
                     previous_delta = (
                         -Decimal(amount)
-                        if kind in (TransactionKind.ORDER, TransactionKind.PURCHASE)
+                        if kind == TransactionKind.PURCHASE
                         else Decimal(amount)
                     )
 
