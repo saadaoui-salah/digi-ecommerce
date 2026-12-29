@@ -19,7 +19,6 @@ import { StyledSelect } from "@/components/ui/styled-select";
 import { SuccessCheck } from "@/components/success-check";
 import { OrderPurchasedDialog } from "@/components/order-purchased-dialog";
 import { useNotificationPopup } from "@/components/notification-popup";
-import { useToast } from "@/components/toast";
 import { useSession } from "@/components/use-session";
 import {
   api,
@@ -63,7 +62,6 @@ export function ProductClient({
   const [infoOpen, setInfoOpen] = useState(false);
   const [buyerInfo, setBuyerInfo] = useState("");
   const [infoError, setInfoError] = useState("");
-  const { notify } = useToast();
 
   useEffect(() => {
     if (!user) return;
@@ -202,7 +200,7 @@ export function ProductClient({
         setBuying(false);
       }
     },
-    [product, selected, quantity, t, notify, refresh, showPopup],
+    [product, selected, quantity, t, refresh, showPopup],
   );
 
   const handleBuy = useCallback(async () => {

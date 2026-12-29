@@ -47,7 +47,8 @@ export function CatalogClient({
   const { t } = useI18n();
   const { user, checkingSession, signOut } = useSession();
   const [categories, setCategories] = useState<Category[]>([]);
-  const [categoriesLoading, setCategoriesLoading] = useState(Boolean(user));
+  const [categoriesLoadedFor, setCategoriesLoadedFor] = useState<number | null>(null);
+  const categoriesLoading = !!user && categoriesLoadedFor !== user.id;
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState<CatalogFilter>(() =>
     Number.isInteger(raw) && raw > 0 ? { kind: "category", id: raw } : { kind: "all" },
@@ -60,24 +61,21 @@ export function CatalogClient({
   const onSale = filter.kind === "promoted";
 
   useEffect(() => {
-    if (!user) {
-      setCategoriesLoading(false);
-      return;
-    }
+    if (!user) return;
     let cancelled = false;
-    setCategoriesLoading(true);
+    const userId = user.id;
 
     api<Paginated<Category>>("/categories/")
       .then((res) => {
         if (!cancelled) {
           setCategories(res.results);
-          setCategoriesLoading(false);
+          setCategoriesLoadedFor(userId);
         }
       })
       .catch(() => {
         if (!cancelled) {
           setCategories([]);
-          setCategoriesLoading(false);
+          setCategoriesLoadedFor(userId);
         }
       });
 

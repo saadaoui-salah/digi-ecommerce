@@ -14,11 +14,9 @@ import { useI18n } from "@/lib/i18n";
  * product detail response, so the whole page needs a single request.
  */
 export function PackagePicker({
-  groups,
   packages,
   selectedGroup,
   selectedPackage,
-  onSelectGroup,
   onSelectPackage,
 }: {
   groups: PackageGroup[];
